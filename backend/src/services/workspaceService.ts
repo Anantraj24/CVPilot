@@ -1,0 +1,355 @@
+import { and, desc, eq, lt } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
+import * as s from "../../../database/schema";
+import { readResume, resumeText, type Resume } from "../../../shared/resume";
+import { extractRequirements, type JobInput } from "../../../shared/jobs";
+import { analyze } from "../../../shared/scoring";
+import { ApiError, notFound } from "../errors";
+import type { Env } from "../types";
+
+const database = (env: Env) => drizzle(env.DB, { schema: s });
+const id = () => crypto.randomUUID();
+async function checksum(text: string) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
+export async function listResumes(env: Env, userId: string, offset: number) {
+  return database(env)
+    .select()
+    .from(s.resumes)
+    .where(eq(s.resumes.userId, userId))
+    .orderBy(desc(s.resumes.updatedAt))
+    .limit(50)
+    .offset(offset);
+}
+export async function getResume(env: Env, userId: string, resumeId: string) {
+  const db = database(env);
+  const [record] = await db
+    .select()
+    .from(s.resumes)
+    .where(and(eq(s.resumes.id, resumeId), eq(s.resumes.userId, userId)))
+    .limit(1);
+  if (!record) return notFound();
+  const [version] = await db
+    .select()
+    .from(s.versions)
+    .where(
+      and(
+        eq(s.versions.id, record.currentVersionId || ""),
+        eq(s.versions.resumeId, record.id),
+      ),
+    )
+    .limit(1);
+  if (!version)
+    throw new ApiError(
+      409,
+      "VERSION_MISSING",
+      "The current version is unavailable.",
+    );
+  return { ...record, content: readResume(JSON.parse(version.contentJson)) };
+}
+export async function createResume(
+  env: Env,
+  userId: string,
+  title: string,
+  content: Resume,
+) {
+  const resumeId = id(),
+    versionId = id(),
+    now = Date.now(),
+    json = JSON.stringify(content),
+    hash = await checksum(json);
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO resumes (id,user_id,title,target_role,current_version_id,revision,created_at,updated_at) SELECT ?,?,?, '',?,1,?,? WHERE (SELECT count(*) FROM resumes WHERE user_id=?) < 10",
+    ).bind(resumeId, userId, title, versionId, now, now, userId),
+    env.DB.prepare(
+      "INSERT INTO resume_versions (id,resume_id,version_number,source,content_json,plain_text,change_summary,checksum,created_at) SELECT ?,id,1,'cloud',?,?, 'Initial version',?,? FROM resumes WHERE id=? AND user_id=?",
+    ).bind(versionId, json, resumeText(content), hash, now, resumeId, userId),
+  ]);
+  if (!results[0].meta.changes)
+    throw new ApiError(
+      409,
+      "RESUME_LIMIT",
+      "The cloud limit is 10 resumes. Remove one before saving.",
+    );
+  return getResume(env, userId, resumeId);
+}
+export async function updateResume(
+  env: Env,
+  userId: string,
+  resumeId: string,
+  revision: number,
+  title: string,
+  content: Resume,
+  summary: string,
+) {
+  const versionId = id(),
+    now = Date.now(),
+    json = JSON.stringify(content),
+    hash = await checksum(json);
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE resumes SET title=?,revision=revision+1,current_version_id=?,updated_at=? WHERE id=? AND user_id=? AND revision=?",
+    ).bind(title, versionId, now, resumeId, userId, revision),
+    env.DB.prepare(
+      "INSERT INTO resume_versions (id,resume_id,version_number,source,content_json,plain_text,change_summary,checksum,created_at) SELECT ?,id,revision,'cloud',?,?,?,?,? FROM resumes WHERE id=? AND user_id=? AND current_version_id=?",
+    ).bind(
+      versionId,
+      json,
+      resumeText(content),
+      summary,
+      hash,
+      now,
+      resumeId,
+      userId,
+      versionId,
+    ),
+    env.DB.prepare(
+      "DELETE FROM resume_versions WHERE resume_id IN (SELECT id FROM resumes WHERE id=? AND user_id=? AND current_version_id=?) AND version_number <= (SELECT revision-20 FROM resumes WHERE id=? AND user_id=?)",
+    ).bind(resumeId, userId, versionId, resumeId, userId),
+  ]);
+  if (!results[0].meta.changes) {
+    await getResume(env, userId, resumeId);
+    throw new ApiError(
+      409,
+      "REVISION_CONFLICT",
+      "A newer cloud version exists. Choose which version to keep.",
+    );
+  }
+  return getResume(env, userId, resumeId);
+}
+export async function listVersions(env: Env, userId: string, resumeId: string) {
+  await getResume(env, userId, resumeId);
+  return database(env)
+    .select()
+    .from(s.versions)
+    .where(eq(s.versions.resumeId, resumeId))
+    .orderBy(desc(s.versions.versionNumber))
+    .limit(20);
+}
+export async function restoreVersion(
+  env: Env,
+  userId: string,
+  resumeId: string,
+  versionId: string,
+  revision: number,
+) {
+  const record = await getResume(env, userId, resumeId);
+  const [version] = await database(env)
+    .select()
+    .from(s.versions)
+    .where(and(eq(s.versions.id, versionId), eq(s.versions.resumeId, resumeId)))
+    .limit(1);
+  if (!version) return notFound();
+  return updateResume(
+    env,
+    userId,
+    resumeId,
+    revision,
+    record.title,
+    readResume(JSON.parse(version.contentJson)),
+    "Restored version " + version.versionNumber,
+  );
+}
+export async function deleteResume(env: Env, userId: string, resumeId: string) {
+  const rows = await database(env)
+    .delete(s.resumes)
+    .where(and(eq(s.resumes.id, resumeId), eq(s.resumes.userId, userId)))
+    .returning({ id: s.resumes.id });
+  if (!rows.length) return notFound();
+}
+export async function listJobs(env: Env, userId: string, offset: number) {
+  return database(env)
+    .select()
+    .from(s.jobs)
+    .where(eq(s.jobs.userId, userId))
+    .orderBy(desc(s.jobs.updatedAt))
+    .limit(50)
+    .offset(offset);
+}
+export async function getJob(env: Env, userId: string, jobId: string) {
+  const [job] = await database(env)
+    .select()
+    .from(s.jobs)
+    .where(and(eq(s.jobs.id, jobId), eq(s.jobs.userId, userId)))
+    .limit(1);
+  return job || notFound();
+}
+export async function createJob(env: Env, userId: string, job: JobInput) {
+  const jobId = id(),
+    now = Date.now();
+  const result = await env.DB.prepare(
+    "INSERT INTO jobs (id,user_id,company_name,job_title,location,description_raw,description_json,status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'saved',?,? WHERE (SELECT count(*) FROM jobs WHERE user_id=?) < 30",
+  )
+    .bind(
+      jobId,
+      userId,
+      job.company,
+      job.title,
+      job.location,
+      job.description,
+      JSON.stringify(extractRequirements(job.description)),
+      now,
+      now,
+      userId,
+    )
+    .run();
+  if (!result.meta.changes)
+    throw new ApiError(409, "JOB_LIMIT", "The cloud limit is 30 jobs.");
+  return getJob(env, userId, jobId);
+}
+export async function updateJob(
+  env: Env,
+  userId: string,
+  jobId: string,
+  job: JobInput,
+) {
+  const rows = await database(env)
+    .update(s.jobs)
+    .set({
+      ...job,
+      descriptionJson: JSON.stringify(extractRequirements(job.description)),
+      updatedAt: Date.now(),
+    })
+    .where(and(eq(s.jobs.id, jobId), eq(s.jobs.userId, userId)))
+    .returning();
+  return rows[0] || notFound();
+}
+export async function deleteJob(env: Env, userId: string, jobId: string) {
+  const rows = await database(env)
+    .delete(s.jobs)
+    .where(and(eq(s.jobs.id, jobId), eq(s.jobs.userId, userId)))
+    .returning({ id: s.jobs.id });
+  if (!rows.length) return notFound();
+}
+export async function createAnalysis(
+  env: Env,
+  userId: string,
+  resumeId: string,
+  jobId: string,
+) {
+  const record = await getResume(env, userId, resumeId),
+    job = await getJob(env, userId, jobId);
+  const result = analyze(record.content, job.description),
+    analysisId = id(),
+    now = Date.now();
+  const inserted = await env.DB.prepare(
+    "INSERT INTO analyses (id,user_id,resume_version_id,job_id,score,scoring_version,result_json,created_at) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM analyses WHERE user_id=?) < 50",
+  )
+    .bind(
+      analysisId,
+      userId,
+      record.currentVersionId!,
+      jobId,
+      result.score,
+      result.version,
+      JSON.stringify(result),
+      now,
+      userId,
+    )
+    .run();
+  if (!inserted.meta.changes)
+    throw new ApiError(
+      409,
+      "ANALYSIS_LIMIT",
+      "The cloud limit is 50 analyses.",
+    );
+  return { id: analysisId, result, createdAt: now };
+}
+export async function listAnalyses(env: Env, userId: string, offset: number) {
+  return database(env)
+    .select()
+    .from(s.analyses)
+    .where(eq(s.analyses.userId, userId))
+    .orderBy(desc(s.analyses.createdAt))
+    .limit(50)
+    .offset(offset);
+}
+export async function getAnalysis(
+  env: Env,
+  userId: string,
+  analysisId: string,
+) {
+  const [row] = await database(env)
+    .select()
+    .from(s.analyses)
+    .where(and(eq(s.analyses.id, analysisId), eq(s.analyses.userId, userId)))
+    .limit(1);
+  return row || notFound();
+}
+export async function deleteAnalysis(
+  env: Env,
+  userId: string,
+  analysisId: string,
+) {
+  const rows = await database(env)
+    .delete(s.analyses)
+    .where(and(eq(s.analyses.id, analysisId), eq(s.analyses.userId, userId)))
+    .returning({ id: s.analyses.id });
+  if (!rows.length) return notFound();
+}
+export async function exportAccount(env: Env, userId: string) {
+  const db = database(env);
+  const records = await db
+    .select()
+    .from(s.resumes)
+    .where(eq(s.resumes.userId, userId));
+  const allVersions = await db
+    .select({ version: s.versions })
+    .from(s.versions)
+    .innerJoin(s.resumes, eq(s.versions.resumeId, s.resumes.id))
+    .where(eq(s.resumes.userId, userId));
+  return {
+    resumes: records,
+    versions: allVersions.map((v) => v.version),
+    jobs: await listJobs(env, userId, 0),
+    analyses: await listAnalyses(env, userId, 0),
+    profile: await db
+      .select()
+      .from(s.profiles)
+      .where(eq(s.profiles.userId, userId)),
+    feedback: await db
+      .select()
+      .from(s.feedback)
+      .where(eq(s.feedback.userId, userId)),
+    usage: await db.select().from(s.usage).where(eq(s.usage.userId, userId)),
+    audit: await db
+      .select()
+      .from(s.auditEvents)
+      .where(eq(s.auditEvents.userId, userId)),
+  };
+}
+export async function deleteAccount(env: Env, userId: string) {
+  await database(env).delete(s.user).where(eq(s.user.id, userId));
+}
+export async function usageSummary(env: Env, userId: string) {
+  const db = database(env);
+  const [resumes, jobs, analyses] = await Promise.all([
+    db
+      .select({ id: s.resumes.id })
+      .from(s.resumes)
+      .where(eq(s.resumes.userId, userId)),
+    db.select({ id: s.jobs.id }).from(s.jobs).where(eq(s.jobs.userId, userId)),
+    db
+      .select({ id: s.analyses.id })
+      .from(s.analyses)
+      .where(eq(s.analyses.userId, userId)),
+  ]);
+  return {
+    resumes: resumes.length,
+    jobs: jobs.length,
+    analyses: analyses.length,
+    limits: { resumes: 10, jobs: 30, analyses: 50, versions: 20 },
+  };
+}
+export async function pruneRateLimits(env: Env) {
+  await database(env)
+    .delete(s.rateLimits)
+    .where(lt(s.rateLimits.expiresAt, Date.now()));
+}

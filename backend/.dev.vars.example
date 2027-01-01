@@ -1,0 +1,7 @@
+# Copy to backend/.dev.vars for local OAuth testing only. Never commit real secrets.
+BETTER_AUTH_SECRET="replace-with-at-least-32-random-characters"
+GOOGLE_CLIENT_ID="your-google-client-id"
+GOOGLE_CLIENT_SECRET="your-google-client-secret"
+TURNSTILE_SECRET_KEY="your-turnstile-secret"
+RATE_LIMIT_SECRET="replace-with-a-separate-random-secret"
+PUBLIC_TURNSTILE_SITE_KEY="your-public-site-key"
