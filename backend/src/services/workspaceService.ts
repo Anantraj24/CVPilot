@@ -208,11 +208,16 @@ export async function getJob(env: Env, userId: string, jobId: string) {
     .limit(1);
   return job || notFound();
 }
-export async function createJob(env: Env, userId: string, job: JobInput) {
-  const jobId = id(),
+export async function createJob(
+  env: Env,
+  userId: string,
+  job: JobInput,
+  clientId?: string,
+) {
+  const jobId = clientId || id(),
     now = Date.now();
   const result = await env.DB.prepare(
-    "INSERT INTO jobs (id,user_id,company_name,job_title,location,description_raw,description_json,status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'saved',?,? WHERE (SELECT count(*) FROM jobs WHERE user_id=?) < 30",
+    "INSERT OR IGNORE INTO jobs (id,user_id,company_name,job_title,location,description_raw,description_json,status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'saved',?,? WHERE (SELECT count(*) FROM jobs WHERE user_id=?) < 30",
   )
     .bind(
       jobId,
@@ -227,6 +232,27 @@ export async function createJob(env: Env, userId: string, job: JobInput) {
       userId,
     )
     .run();
+  if (!result.meta.changes && clientId) {
+    const [existing] = await database(env)
+      .select()
+      .from(s.jobs)
+      .where(and(eq(s.jobs.id, clientId), eq(s.jobs.userId, userId)))
+      .limit(1);
+    if (existing) {
+      if (
+        existing.company === job.company &&
+        existing.title === job.title &&
+        existing.location === job.location &&
+        existing.description === job.description
+      )
+        return existing;
+      throw new ApiError(
+        409,
+        "JOB_CONFLICT",
+        "This job differs from the saved cloud version.",
+      );
+    }
+  }
   if (!result.meta.changes)
     throw new ApiError(409, "JOB_LIMIT", "The cloud limit is 30 jobs.");
   return getJob(env, userId, jobId);
@@ -236,17 +262,31 @@ export async function updateJob(
   userId: string,
   jobId: string,
   job: JobInput,
+  revision: number,
 ) {
   const rows = await database(env)
     .update(s.jobs)
     .set({
       ...job,
+      revision: revision + 1,
       descriptionJson: JSON.stringify(extractRequirements(job.description)),
       updatedAt: Date.now(),
     })
-    .where(and(eq(s.jobs.id, jobId), eq(s.jobs.userId, userId)))
+    .where(
+      and(
+        eq(s.jobs.id, jobId),
+        eq(s.jobs.userId, userId),
+        eq(s.jobs.revision, revision),
+      ),
+    )
     .returning();
-  return rows[0] || notFound();
+  if (rows[0]) return rows[0];
+  await getJob(env, userId, jobId);
+  throw new ApiError(
+    409,
+    "REVISION_CONFLICT",
+    "A newer cloud job exists. Choose which version to keep.",
+  );
 }
 export async function deleteJob(env: Env, userId: string, jobId: string) {
   const rows = await database(env)
@@ -263,17 +303,47 @@ export async function createAnalysis(
 ) {
   const record = await getResume(env, userId, resumeId),
     job = await getJob(env, userId, jobId);
-  const result = analyze(record.content, job.description),
+  const [profile] = await database(env)
+    .select({ stage: s.profiles.careerStage })
+    .from(s.profiles)
+    .where(eq(s.profiles.userId, userId))
+    .limit(1);
+  const stage =
+    profile?.stage === "student" || profile?.stage === "professional"
+      ? profile.stage
+      : "job-seeker";
+  const [existing] = await database(env)
+    .select()
+    .from(s.analyses)
+    .where(
+      and(
+        eq(s.analyses.userId, userId),
+        eq(s.analyses.resumeVersionId, record.currentVersionId!),
+        eq(s.analyses.jobId, jobId),
+        eq(s.analyses.jobRevision, job.revision),
+        eq(s.analyses.careerStage, stage),
+      ),
+    )
+    .limit(1);
+  if (existing)
+    return {
+      id: existing.id,
+      result: JSON.parse(existing.resultJson) as ReturnType<typeof analyze>,
+      createdAt: existing.createdAt,
+    };
+  const result = analyze(record.content, job.description, stage),
     analysisId = id(),
     now = Date.now();
   const inserted = await env.DB.prepare(
-    "INSERT INTO analyses (id,user_id,resume_version_id,job_id,score,scoring_version,result_json,created_at) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM analyses WHERE user_id=?) < 50",
+    "INSERT INTO analyses (id,user_id,resume_version_id,job_id,job_revision,career_stage,score,scoring_version,result_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM analyses WHERE user_id=?) < 50",
   )
     .bind(
       analysisId,
       userId,
       record.currentVersionId!,
       jobId,
+      job.revision,
+      stage,
       result.score,
       result.version,
       JSON.stringify(result),

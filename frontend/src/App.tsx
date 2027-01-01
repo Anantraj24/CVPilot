@@ -26,6 +26,7 @@ export default function App() {
         <Route path="import" element={<ImportPage />} />
         <Route path="jobs" element={<JobsPage />} />
         <Route path="jobs/new" element={<JobForm />} />
+        <Route path="jobs/:id/edit" element={<JobForm />} />
         <Route path="analyze" element={<AnalysisPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="cloud" element={<CloudPage />} />

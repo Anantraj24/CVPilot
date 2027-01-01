@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api } from "../services/cloudApi";
+import { api, currentUser } from "../services/cloudApi";
 import { db, downloadFile } from "../storage/workspace";
 import { ConfirmDialog } from "./ConfirmDialog";
 export function CloudPrivacy({
@@ -10,9 +10,14 @@ export function CloudPrivacy({
   onDeleted: () => void;
 }) {
   const [message, setMessage] = useState("");
+  async function ensureOwner() {
+    if ((await currentUser())?.id !== owner)
+      throw new Error("Your account changed. Sign in again.");
+  }
   async function exportData() {
     try {
-      const data = await api("/export/account");
+      await ensureOwner();
+      const data = await api("/export/account", "GET", undefined, owner);
       downloadFile(
         new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
         "CVPilot-account.json",
@@ -23,11 +28,17 @@ export function CloudPrivacy({
     }
   }
   async function remove() {
-    await api("/me", "DELETE", { confirmation: "DELETE MY ACCOUNT" });
-    await db.transaction("rw", [db.syncLinks, db.syncQueue], async () => {
-      await db.syncLinks.where("owner").equals(owner).delete();
-      await db.syncQueue.where("owner").equals(owner).delete();
-    });
+    await ensureOwner();
+    await api("/me", "DELETE", { confirmation: "DELETE MY ACCOUNT" }, owner);
+    await db.transaction(
+      "rw",
+      [db.syncLinks, db.syncQueue, db.jobLinks],
+      async () => {
+        await db.syncLinks.where("owner").equals(owner).delete();
+        await db.syncQueue.where("owner").equals(owner).delete();
+        await db.jobLinks.where("owner").equals(owner).delete();
+      },
+    );
     onDeleted();
   }
   return (

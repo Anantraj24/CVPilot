@@ -1,0 +1,2 @@
+ALTER TABLE analyses ADD COLUMN job_revision INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE analyses ADD COLUMN career_stage TEXT NOT NULL DEFAULT 'job-seeker';

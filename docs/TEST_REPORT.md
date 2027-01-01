@@ -5,3 +5,7 @@ Local checks: pnpm quality runs formatting, lint, strict types, Vitest and the p
 Playwright checks guest creation, job analysis and persistence, mobile navigation, synthetic PDF/DOCX import, DOCX export, invalid signatures and axe scans at 390px and 1440px. The production preview test checks offline navigation and local creation without caching API responses.
 
 Google OAuth, real Turnstile delivery and WebGPU inference need owner-configured services or compatible hardware and were not verified. Browser scans do not establish full WCAG conformance. No production performance measurements have been collected.
+
+The focused V8 coverage run reported 100% branches for shared/scoring.ts and shared/resume.ts. A 90% branch gate is now part of the quality command. This is code coverage, not proof of scoring validity.
+
+Job revision conflicts, idempotent job creation and account-binding checks are covered by D1 integration tests. Cloud job UI uses a browser test with an isolated API stub.

@@ -1,5 +1,10 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  Link,
+  useNavigate,
+  useSearchParams,
+  useParams,
+} from "react-router-dom";
 import { Plus, ArrowRight, Trash2 } from "lucide-react";
 import {
   jobInputSchema,
@@ -17,10 +22,15 @@ export function JobsPage() {
   async function remove(id: string) {
     if (!window.confirm("Delete this job and its saved analyses?")) return;
     try {
-      await db.transaction("rw", db.jobs, db.analyses, async () => {
-        await db.jobs.delete(id);
-        await db.analyses.where("jobId").equals(id).delete();
-      });
+      await db.transaction(
+        "rw",
+        [db.jobs, db.analyses, db.jobLinks],
+        async () => {
+          await db.jobLinks.where("localId").equals(id).delete();
+          await db.jobs.delete(id);
+          await db.analyses.where("jobId").equals(id).delete();
+        },
+      );
       await refresh();
     } catch (e) {
       setError(storageError(e));
@@ -52,6 +62,9 @@ export function JobsPage() {
               <Link className="text-link" to={"/app/analyze?job=" + j.id}>
                 Analyze <ArrowRight size={16} />
               </Link>
+              <Link className="secondary" to={"/app/jobs/" + j.id + "/edit"}>
+                Edit
+              </Link>
               <button
                 aria-label={"Delete " + j.title}
                 className="icon-button"
@@ -78,11 +91,24 @@ const blank: JobInput = {
   description: "",
 };
 export function JobForm() {
-  const [job, setJob] = useState(blank);
+  const { id: editId } = useParams();
+  const { jobs } = useWorkspace();
+  const existing = jobs.find((j) => j.id === editId);
+  const [job, setJob] = useState<JobInput>(blank);
   const [review, setReview] = useState(false);
   const [error, setError] = useState("");
   const { refresh } = useWorkspace();
   const navigate = useNavigate();
+  useEffect(() => {
+    if (existing)
+      setJob({
+        title: existing.title,
+        company: existing.company,
+        location: existing.location,
+        description: existing.description,
+      });
+  }, [existing]);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     const check = jobInputSchema.safeParse(job);
@@ -99,12 +125,22 @@ export function JobForm() {
     }
     try {
       const checksum = await jobChecksum(job.description);
-      if (await db.jobs.where("checksum").equals(checksum).first()) {
+      const duplicate = await db.jobs
+        .where("checksum")
+        .equals(checksum)
+        .first();
+      if (duplicate && duplicate.id !== editId) {
         setError("This description is already in your library.");
         return;
       }
-      const id = crypto.randomUUID();
-      await db.jobs.add({ ...job, id, checksum, updatedAt: Date.now() });
+      const id = editId || crypto.randomUUID();
+      if (editId) {
+        if (!existing) {
+          setError("Job not found.");
+          return;
+        }
+        await db.jobs.put({ ...job, id, checksum, updatedAt: Date.now() });
+      } else await db.jobs.add({ ...job, id, checksum, updatedAt: Date.now() });
       await refresh();
       navigate("/app/analyze?job=" + id);
     } catch (e) {
@@ -115,7 +151,7 @@ export function JobForm() {
     <div className="page-stack">
       <div className="page-heading">
         <div className="eyebrow">JOB WORKSPACE</div>
-        <h1>Add a job description</h1>
+        <h1>{editId ? "Edit job description" : "Add a job description"}</h1>
         <p>Paste the role details. CVPilot extracts requirements locally.</p>
       </div>
       <form className="panel form-stack" onSubmit={submit}>
@@ -170,7 +206,7 @@ export function JobForm() {
   );
 }
 export function AnalysisPage() {
-  const { resumes, jobs, analyses, refresh } = useWorkspace();
+  const { resumes, jobs, analyses, refresh, settings } = useWorkspace();
   const [params] = useSearchParams();
   const [resumeId, setResumeId] = useState("");
   const [jobId, setJobId] = useState(params.get("job") || "");
@@ -182,7 +218,7 @@ export function AnalysisPage() {
     const r = resumes.find((x) => x.id === resumeId);
     const j = jobs.find((x) => x.id === jobId);
     if (!r || !j) return;
-    setResult(analyze(r.content, j.description));
+    setResult(analyze(r.content, j.description, settings.stage));
     setSaved(false);
   }
   async function save() {

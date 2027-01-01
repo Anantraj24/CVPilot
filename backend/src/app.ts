@@ -131,6 +131,13 @@ export function createApp(resolveUser: UserResolver = resolveSession) {
     const userId = await resolveUser(c.req.raw, c.env);
     if (!userId)
       throw new ApiError(401, "UNAUTHORIZED", "Sign in to use cloud features.");
+    const expectedOwner = c.req.header("X-CVPilot-Account");
+    if (expectedOwner && expectedOwner !== userId)
+      throw new ApiError(
+        409,
+        "ACCOUNT_CHANGED",
+        "Your account changed. Sign in again.",
+      );
     c.set("userId", userId);
     if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
       const origin = c.req.header("Origin");
@@ -291,26 +298,33 @@ export function createApp(resolveUser: UserResolver = resolveSession) {
   protectedApi.get("/jobs", async (c) =>
     c.json(await service.listJobs(c.env, c.get("userId"), offset(c))),
   );
-  protectedApi.post("/jobs", async (c) =>
-    c.json(
-      await service.createJob(
-        c.env,
-        c.get("userId"),
-        await body(c, jobInputSchema),
-      ),
-      201,
-    ),
+  protectedApi.get("/jobs/:id", async (c) =>
+    c.json(await service.getJob(c.env, c.get("userId"), c.req.param("id"))),
   );
-  protectedApi.patch("/jobs/:id", async (c) =>
-    c.json(
+  protectedApi.post("/jobs", async (c) => {
+    const input = await body(
+      c,
+      jobInputSchema.extend({ clientId: z.string().uuid().optional() }),
+    );
+    const { clientId, ...job } = input;
+    return c.json(
+      await service.createJob(c.env, c.get("userId"), job, clientId),
+      201,
+    );
+  });
+  protectedApi.patch("/jobs/:id", async (c) => {
+    const input = await body(c, jobInputSchema.extend({ revision }));
+    const { revision: expected, ...job } = input;
+    return c.json(
       await service.updateJob(
         c.env,
         c.get("userId"),
         c.req.param("id"),
-        await body(c, jobInputSchema),
+        job,
+        expected,
       ),
-    ),
-  );
+    );
+  });
   protectedApi.delete("/jobs/:id", async (c) => {
     await service.deleteJob(c.env, c.get("userId"), c.req.param("id"));
     return c.json({ ok: true });

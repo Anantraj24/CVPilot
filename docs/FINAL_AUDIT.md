@@ -1,3 +1,22 @@
 # Release audit
 
-Not release-ready. Full acceptance audit is pending implementation and testing of the complete workflow. Do not publish or deploy until the remaining gates are verified.
+**Not production-ready yet.** The source is on main; no deployment or remote migration has been authorized or performed.
+
+## Verified locally
+
+- Strict TypeScript, lint, formatting, unit tests and production build.
+- D1 integration tests for resource isolation, account binding, revisions, deletion and idempotent writes.
+- Browser tests for local import, editing, analysis, DOCX export, mobile navigation and accessibility smoke checks.
+- Production Worker preview and offline shell navigation without caching API responses.
+- Focused V8 branch coverage for resume schema and scoring meets the 90% gate.
+
+## Remaining gates
+
+- Configure Google OAuth and Turnstile in a separately approved staging environment; verify real sign-in and feedback.
+- Verify real WebGPU model download, inference, cancellation and cache clearing on supported hardware.
+- Exercise cloud conflict and offline retry flows with real signed-in sessions across browsers.
+- Verify PDF output in external readers and perform manual keyboard, screen-reader and mobile Safari review.
+- Complete performance measurements on representative devices and audit Cloudflare free-tier quotas.
+- Job sync and cloud analysis creation are explicit actions, not an automatic offline queue. Richer parsing-review controls and the full UI component gallery remain incomplete.
+
+Do not infer release readiness from local test coverage alone.

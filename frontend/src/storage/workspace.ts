@@ -28,6 +28,14 @@ export type SavedAnalysis = {
   result: Analysis;
   createdAt: number;
 };
+export type JobLink = {
+  id: string;
+  owner: string;
+  localId: string;
+  cloudId: string;
+  revision: number;
+  snapshot: string;
+};
 export type Settings = {
   id: string;
   name: string;
@@ -42,6 +50,7 @@ class Workspace extends Dexie {
   settings!: Table<Settings, string>;
   syncLinks!: Table<SyncLink, string>;
   syncQueue!: Table<SyncTask, string>;
+  jobLinks!: Table<JobLink, string>;
   constructor() {
     super("cvpilot-workspace");
     this.version(1).stores({
@@ -55,6 +64,7 @@ class Workspace extends Dexie {
       syncLinks: "id,owner,localId",
       syncQueue: "id,owner,localId",
     });
+    this.version(3).stores({ jobLinks: "id,owner,localId" });
   }
 }
 export const db = new Workspace();

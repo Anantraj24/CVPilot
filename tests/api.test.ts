@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { createApp } from "../backend/src/app";
 import type { Env } from "../backend/src/types";
 import { emptyResume } from "../shared/resume";
@@ -38,11 +38,11 @@ beforeAll(async () => {
     }),
   );
   const db = await mf.getD1Database("DB");
-  const migration = await readFile(
-    "database/migrations/0001_initial.sql",
-    "utf8",
-  );
-  await db.exec(migration);
+  for (const file of (await readdir("database/migrations"))
+    .filter((f) => f.endsWith(".sql"))
+    .sort()) {
+    await db.exec(await readFile("database/migrations/" + file, "utf8"));
+  }
   await db.exec(
     "INSERT INTO user (id,name,email,emailVerified,createdAt,updatedAt) VALUES ('a','A','a@example.test',1,1,1),('b','B','b@example.test',1,1,1)",
   );
@@ -130,6 +130,37 @@ describe("cloud workspace isolation", () => {
         })
       ).status,
     ).toBe(409);
+  });
+  it("rejects requests bound to a different account", async () => {
+    const response = await app.request(
+      "/api/v1/me",
+      { headers: { "x-test-user": "b", "X-CVPilot-Account": "a" } },
+      env,
+    );
+    expect(response.status).toBe(409);
+  });
+  it("syncs jobs idempotently and rejects stale or cross-user edits", async () => {
+    const clientId = crypto.randomUUID();
+    const job = {
+      clientId,
+      title: "Developer",
+      company: "Example",
+      location: "Remote",
+      description: "React required. Build web applications.",
+    };
+    expect((await request("/jobs", "b", "POST", job)).status).toBe(201);
+    expect((await request("/jobs", "b", "POST", job)).status).toBe(201);
+    expect((await request("/jobs/" + clientId, "a")).status).toBe(404);
+    const update = { ...job, revision: 1, title: "Updated" };
+    expect(
+      (await request("/jobs/" + clientId, "b", "PATCH", update)).status,
+    ).toBe(200);
+    expect(
+      (await request("/jobs/" + clientId, "b", "PATCH", update)).status,
+    ).toBe(409);
+    expect(
+      (await request("/jobs/" + clientId, "a", "PATCH", update)).status,
+    ).toBe(404);
   });
   it("validates bodies and computes analyses server-side", async () => {
     expect(

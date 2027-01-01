@@ -24,12 +24,15 @@ export async function api(
   path: string,
   method = "GET",
   data?: unknown,
+  owner?: string,
 ): Promise<unknown> {
   const response = await fetch("/api/v1" + path, {
     method,
     credentials: "same-origin",
-    headers:
-      data === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: {
+      ...(data === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(owner ? { "X-CVPilot-Account": owner } : {}),
+    },
     body: data === undefined ? undefined : JSON.stringify(data),
   });
   const value: unknown = await response.json().catch(() => null);
@@ -55,30 +58,41 @@ export async function currentUser() {
     throw e;
   }
 }
-export async function fetchCloudResume(id: string) {
+export async function fetchCloudResume(id: string, owner?: string) {
   return cloudResumeSchema.parse(
-    await api("/resumes/" + encodeURIComponent(id)),
+    await api("/resumes/" + encodeURIComponent(id), "GET", undefined, owner),
   );
 }
 export async function putCloudResume(input: {
   cloudId: string;
+  owner: string;
   revision: number;
   title: string;
   content: z.infer<typeof resumeSchema>;
 }) {
   const result =
     input.revision === 0
-      ? await api("/resumes", "POST", {
-          clientId: input.cloudId,
-          title: input.title,
-          content: input.content,
-        })
-      : await api("/resumes/" + encodeURIComponent(input.cloudId), "PATCH", {
-          revision: input.revision,
-          title: input.title,
-          content: input.content,
-          summary: "Workspace sync",
-        });
+      ? await api(
+          "/resumes",
+          "POST",
+          {
+            clientId: input.cloudId,
+            title: input.title,
+            content: input.content,
+          },
+          input.owner,
+        )
+      : await api(
+          "/resumes/" + encodeURIComponent(input.cloudId),
+          "PATCH",
+          {
+            revision: input.revision,
+            title: input.title,
+            content: input.content,
+            summary: "Workspace sync",
+          },
+          input.owner,
+        );
   return cloudResumeSchema.parse(result);
 }
 export async function signInGoogle() {

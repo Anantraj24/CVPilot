@@ -9,13 +9,24 @@ export type Finding = {
   evidence: string[];
   action: string;
 };
-export function analyze(resume: Resume, description: string) {
+export type CareerStage = "student" | "job-seeker" | "professional";
+export function analyze(
+  resume: Resume,
+  description: string,
+  stage: CareerStage = "job-seeker",
+) {
   const text = resumeText(resume);
   const requirements = extractRequirements(description);
   const wanted = [...new Set(requirements.flatMap((r) => r.skills))];
   const present = new Set(findSkills(text).map((s) => s.name));
   const matched = wanted.filter((s) => present.has(s));
   const missing = wanted.filter((s) => !present.has(s));
+  const skillWeight = (skill: string) =>
+    requirements.some((r) => r.kind === "required" && r.skills.includes(skill))
+      ? 2
+      : 1;
+  const totalSkillWeight = wanted.reduce((n, s) => n + skillWeight(s), 0);
+  const matchedSkillWeight = matched.reduce((n, s) => n + skillWeight(s), 0);
   const ratio = (n: number, d: number) => (d ? Math.min(1, n / d) : 0);
   const words = (s: string) =>
     [...new Set(s.toLowerCase().match(/\b[a-z]{4,}\b/g) ?? [])].filter(
@@ -43,6 +54,28 @@ export function analyze(resume: Resume, description: string) {
         ].includes(w),
     );
   const resumeWords = new Set(words(text));
+  const priorityText =
+    stage === "student"
+      ? [...resume.projects, ...resume.education, ...resume.experience]
+          .flatMap((i) => [i.title, i.subtitle, ...i.bullets])
+          .join(" ")
+      : stage === "professional"
+        ? resume.experience
+            .flatMap((i) => [i.title, i.subtitle, ...i.bullets])
+            .join(" ")
+        : resume.summary +
+          " " +
+          resume.skills.join(" ") +
+          " " +
+          resume.experience.flatMap((i) => [i.title, ...i.bullets]).join(" ");
+  const priorityWords = new Set(words(priorityText));
+  const weightedOverlap = (list: string[]) => {
+    const weight = (word: string) => (priorityWords.has(word) ? 2 : 1);
+    return ratio(
+      list.reduce((n, w) => n + (resumeWords.has(w) ? weight(w) : 0), 0),
+      list.reduce((n, w) => n + weight(w), 0),
+    );
+  };
   const responsibility = words(
     requirements
       .filter((r) => r.kind === "responsibility")
@@ -86,7 +119,7 @@ export function analyze(resume: Resume, description: string) {
     make(
       "Skill coverage",
       25,
-      ratio(matched.length, wanted.length),
+      ratio(matchedSkillWeight, totalSkillWeight),
       matched,
       missing.length
         ? "Add missing skills only if you have evidence: " + missing.join(", ")
@@ -95,14 +128,14 @@ export function analyze(resume: Resume, description: string) {
     make(
       "Responsibility alignment",
       20,
-      ratio(overlap(responsibility).length, responsibility.length),
+      weightedOverlap(responsibility),
       overlap(responsibility),
       "Describe relevant responsibilities in your experience or projects.",
     ),
     make(
       "Keyword coverage",
       15,
-      ratio(overlap(keywords).length, keywords.length),
+      weightedOverlap(keywords),
       overlap(keywords),
       "Use the job's terminology where it accurately describes your work.",
     ),
@@ -137,6 +170,7 @@ export function analyze(resume: Resume, description: string) {
   ];
   return {
     version: scoringVersion,
+    stage,
     score: findings.reduce((n, f) => n + f.score, 0),
     confidence: wanted.length >= 4 && text.length > 150 ? "moderate" : "low",
     findings,

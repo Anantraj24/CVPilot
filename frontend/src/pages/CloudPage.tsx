@@ -1,3 +1,5 @@
+import { CloudReviews } from "../components/CloudReviews";
+import { CloudJobs } from "../components/CloudJobs";
 import { CloudPrivacy } from "../components/CloudPrivacy";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -57,7 +59,9 @@ export function CloudPage() {
         return;
       }
       await drainSync();
-      setRemote(listSchema.parse(await api("/resumes")));
+      setRemote(
+        listSchema.parse(await api("/resumes", "GET", undefined, u.id)),
+      );
       const all = await db.syncLinks.where("owner").equals(u.id).toArray();
       setLinks(
         await Promise.all(
@@ -105,7 +109,7 @@ export function CloudPage() {
     setMessage("Sync requested. Check the status below.");
   }
   async function pull(id: string) {
-    const record = await fetchCloudResume(id);
+    const record = await fetchCloudResume(id, user?.id);
     if (!window.confirm("Copy this cloud resume into your local library?"))
       return;
     await saveResume(
@@ -269,6 +273,8 @@ export function CloudPage() {
               <p>No cloud resumes yet.</p>
             )}
           </section>
+          <CloudJobs owner={user.id} />
+          <CloudReviews owner={user.id} />
           <CloudPrivacy
             owner={user.id}
             onDeleted={() => {

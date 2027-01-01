@@ -92,7 +92,7 @@ export async function drainSync() {
             e.status === 409 &&
             link.revision > 0
           ) {
-            const remote = await fetchCloudResume(link.cloudId);
+            const remote = await fetchCloudResume(link.cloudId, link.owner);
             if (
               remote.title === task.title &&
               JSON.stringify(remote.content) === JSON.stringify(task.content)
@@ -134,7 +134,7 @@ export async function resolveConflict(
   if (choice === "duplicate") {
     await queueResume(local, owner, true);
   } else {
-    const remote = await fetchCloudResume(link.cloudId);
+    const remote = await fetchCloudResume(link.cloudId, link.owner);
     await db.syncLinks.put({ ...link, revision: remote.revision });
     if (choice === "cloud") {
       await db.syncQueue.delete(id);

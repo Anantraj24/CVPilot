@@ -38,4 +38,4 @@ pnpm test:e2e
 pnpm test:preview
 ```
 
-Guest mode works without credentials. Cloud sign-in requires Google OAuth and Worker secrets; see [deployment preparation](docs/DEPLOYMENT.md). Resume sync is opt-in per document. Jobs and analyses currently remain local unless created through the authenticated API. The [build tracker](docs/BUILD_STATUS.md) lists remaining acceptance work.
+Guest mode works without credentials. Cloud sign-in requires Google OAuth and Worker secrets; see [deployment preparation](docs/DEPLOYMENT.md). Resume sync is opt-in per document. Jobs and cloud reviews can be explicitly synced from Cloud sync; job edits require another sync. The [build tracker](docs/BUILD_STATUS.md) lists remaining acceptance work.

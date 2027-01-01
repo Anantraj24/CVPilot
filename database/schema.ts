@@ -130,6 +130,7 @@ export const jobs = sqliteTable(
     location: text("location").notNull(),
     description: text("description_raw").notNull(),
     descriptionJson: text("description_json").notNull(),
+    revision: integer("revision").notNull().default(1),
     status: text("status").notNull().default("saved"),
     updatedAt: integer("updated_at").notNull(),
     createdAt: integer("created_at").notNull(),
@@ -149,6 +150,8 @@ export const analyses = sqliteTable(
     jobId: text("job_id")
       .notNull()
       .references(() => jobs.id, { onDelete: "cascade" }),
+    jobRevision: integer("job_revision").notNull().default(1),
+    careerStage: text("career_stage").notNull().default("job-seeker"),
     score: integer("score").notNull(),
     scoringVersion: text("scoring_version").notNull(),
     resultJson: text("result_json").notNull(),

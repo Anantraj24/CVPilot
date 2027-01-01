@@ -71,7 +71,25 @@ export function newItem(position: number): ResumeItem {
     bullets: [],
   };
 }
+const legacyResumeSchema = resumeSchema
+  .omit({ schemaVersion: true })
+  .partial()
+  .strict()
+  .extend({ schemaVersion: z.literal("0") });
+export function migrateResume(input: unknown): unknown {
+  if (
+    typeof input === "object" &&
+    input !== null &&
+    "schemaVersion" in input &&
+    input.schemaVersion === "0"
+  ) {
+    const legacy = legacyResumeSchema.parse(input);
+    return { ...emptyResume(), ...legacy, schemaVersion: "1" };
+  }
+  return input;
+}
 export function readResume(input: unknown): Resume {
+  input = migrateResume(input);
   if (typeof input !== "object" || input === null)
     throw new Error("Invalid resume document.");
   const value = input as Record<string, unknown>;

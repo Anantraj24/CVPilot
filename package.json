@@ -13,11 +13,12 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "quality": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "quality": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build",
     "db:migrate:local": "wrangler d1 migrations apply cvpilot --local --config backend/wrangler.jsonc",
     "deploy": "node scripts/deploy.mjs",
     "test:e2e": "playwright test",
-    "test:preview": "playwright test --config playwright.preview.config.ts"
+    "test:preview": "playwright test --config playwright.preview.config.ts",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.0",
