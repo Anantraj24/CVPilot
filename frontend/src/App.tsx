@@ -1,8 +1,33 @@
+import { Routes, Route, Navigate } from "react-router-dom";
+import { AppShell } from "./components/AppShell";
+import { PublicLayout, LandingPage, InfoPage } from "./pages/PublicPages";
+import { DashboardPage } from "./pages/DashboardPage";
+import { ResumeLibrary, NewResume, ResumeEditor } from "./pages/ResumePages";
+import { ImportPage } from "./pages/ImportPage";
+import { JobsPage, JobForm, AnalysisPage } from "./pages/JobPages";
+import { SettingsPage, PrivacyPage } from "./pages/SettingsPages";
 export default function App() {
   return (
-    <main>
-      <h1>CVPilot</h1>
-      <p>Resume workspace</p>
-    </main>
+    <Routes>
+      <Route element={<PublicLayout />}>
+        <Route index element={<LandingPage />} />
+        {["methodology", "privacy", "terms", "faq", "changelog"].map((page) => (
+          <Route key={page} path={page} element={<InfoPage page={page} />} />
+        ))}
+      </Route>
+      <Route path="/app" element={<AppShell />}>
+        <Route index element={<DashboardPage />} />
+        <Route path="resumes" element={<ResumeLibrary />} />
+        <Route path="resumes/:id" element={<ResumeEditor />} />
+        <Route path="new" element={<NewResume />} />
+        <Route path="import" element={<ImportPage />} />
+        <Route path="jobs" element={<JobsPage />} />
+        <Route path="jobs/new" element={<JobForm />} />
+        <Route path="analyze" element={<AnalysisPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

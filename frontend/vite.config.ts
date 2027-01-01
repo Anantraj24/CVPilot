@@ -8,7 +8,11 @@ export default defineConfig({
   plugins: [
     react(),
     tailwind(),
-    cloudflare({ configPath: "../backend/wrangler.jsonc" }),
+    cloudflare({
+      configPath: "../backend/wrangler.jsonc",
+      inspectorPort: false,
+    }),
   ],
+  worker: { format: "es" },
   build: { outDir: "../dist/client", emptyOutDir: true },
 });
