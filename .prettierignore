@@ -1,0 +1,11 @@
+node_modules
+pnpm-lock.yaml
+dist
+.wrangler
+CVPilot-roadmap.md
+docs/CVPilot-Master-Prompt.md
+*.docx
+*.rar
+coverage
+playwright-report
+test-results
