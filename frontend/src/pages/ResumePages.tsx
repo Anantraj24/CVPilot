@@ -150,6 +150,7 @@ export function ResumeEditor() {
   const [record, setRecord] = useState<LocalResume>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [versions, setVersions] = useState<number>(0);
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [history, setHistory] = useState<{ past: Resume[]; future: Resume[] }>({
@@ -287,6 +288,25 @@ export function ResumeEditor() {
             }
           >
             <Download size={16} /> DOCX
+          </button>
+          <button
+            className="secondary"
+            disabled={exportingPdf}
+            onClick={() => {
+              setExportingPdf(true);
+              setError("");
+              void import("../services/exportPdf")
+                .then((module) => module.exportPdf(r))
+                .catch((e: unknown) =>
+                  setError(
+                    e instanceof Error ? e.message : "PDF export failed.",
+                  ),
+                )
+                .finally(() => setExportingPdf(false));
+            }}
+          >
+            <Download size={16} />{" "}
+            {exportingPdf ? "Preparing PDF…" : "Download PDF"}
           </button>
           <button className="primary" onClick={() => window.print()}>
             Print / PDF

@@ -17,6 +17,6 @@
 - Exercise cloud conflict and offline retry flows with real signed-in sessions across browsers.
 - Verify PDF output in external readers and perform manual keyboard, screen-reader and mobile Safari review.
 - Complete performance measurements on representative devices and audit Cloudflare free-tier quotas.
-- Linked job edits are queued for the active account; cloud analysis creation remains explicit. Richer parsing-review controls and the full UI component gallery remain incomplete.
+- Linked job edits and optionally enabled future reviews are queued for the active account. Review uploads require matching source content and revision checks. Real multi-device provider verification remains open. Richer parsing-review controls and the full UI component gallery remain incomplete.
 
 Do not infer release readiness from local test coverage alone.

@@ -23,3 +23,11 @@ Job revision conflicts, idempotent job creation and account-binding checks are c
 - `pnpm quality` passed 25 unit/integration tests and the production build.
 - `pnpm test:e2e` passed 14 Chromium tests; `pnpm test:preview` passed the production offline-shell test.
 - The daily retention cron and migration have not been deployed or verified on a live Cloudflare account.
+
+## Review sync, gallery and export verification
+
+- `pnpm quality`: formatting, lint, strict types, 30 unit/integration tests and production build passed.
+- `pnpm test:e2e`: 19 Chromium tests passed, including opted-in review sync, gallery at 390/768/1440, and direct PDF download.
+- `pnpm test:preview`: 1 production offline-shell test passed.
+- A synthetic downloaded PDF was rendered with Poppler and its text extracted successfully. This is not a substitute for external reader and device testing.
+- Review sync was tested against an isolated browser API mock and D1 integration tests, not live OAuth or production services.

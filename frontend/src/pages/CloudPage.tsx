@@ -109,6 +109,34 @@ export function CloudPage() {
     await drainSync();
     setMessage("Sync requested. Check the status below.");
   }
+  async function deleteCloudResume(id: string) {
+    if (!user || (await currentUser())?.id !== user.id)
+      throw new Error("Your account changed. Sign in again.");
+    await api(
+      "/resumes/" + encodeURIComponent(id),
+      "DELETE",
+      undefined,
+      user.id,
+    );
+    const owner = user.id;
+    await db.transaction(
+      "rw",
+      [db.syncLinks, db.syncQueue, db.reviewQueue],
+      async () => {
+        const links = await db.syncLinks.where("owner").equals(owner).toArray();
+        for (const link of links.filter((item) => item.cloudId === id)) {
+          await db.syncQueue.delete(link.id);
+          await db.reviewQueue
+            .where("resumeId")
+            .equals(link.localId)
+            .and((task) => task.owner === owner)
+            .delete();
+          await db.syncLinks.delete(link.id);
+        }
+      },
+    );
+    setMessage("Cloud resume deleted. Local copies remain.");
+  }
   async function pull(id: string) {
     const record = await fetchCloudResume(id, user?.id);
     if (!window.confirm("Copy this cloud resume into your local library?"))
@@ -268,6 +296,20 @@ export function CloudPage() {
                     onClick={() => void action(() => pull(r.id))}
                   >
                     <Download size={16} /> Copy locally
+                  </button>
+                  <button
+                    className="secondary danger"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Delete this cloud resume and its cloud reviews? Local copies remain.",
+                        )
+                      )
+                        void action(() => deleteCloudResume(r.id));
+                    }}
+                  >
+                    Delete cloud resume
                   </button>
                 </div>
               ))

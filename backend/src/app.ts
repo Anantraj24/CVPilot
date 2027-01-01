@@ -63,18 +63,28 @@ export function createApp(resolveUser: UserResolver = resolveSession) {
     c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     if (c.req.path.startsWith("/api/")) c.header("Cache-Control", "no-store");
   });
-  app.onError((error, c) =>
-    errorResponse(
+  app.onError((error, c) => {
+    const quota =
+      /(?:D1|Worker|SQLITE_FULL).*(?:quota|exceeded|limit|full)|SQLITE_FULL/i.test(
+        error.message,
+      );
+    return errorResponse(
       c,
       error instanceof ApiError
         ? error
-        : new ApiError(
-            503,
-            "SERVICE_UNAVAILABLE",
-            "The service is temporarily unavailable. Please retry.",
-          ),
-    ),
-  );
+        : quota
+          ? new ApiError(
+              503,
+              "QUOTA_EXCEEDED",
+              "Cloud storage or request quota is unavailable. Local editing remains available.",
+            )
+          : new ApiError(
+              503,
+              "SERVICE_UNAVAILABLE",
+              "The service is temporarily unavailable. Please retry.",
+            ),
+    );
+  });
   app.use(
     "/api/*",
     bodyLimit({
@@ -146,6 +156,14 @@ export function createApp(resolveUser: UserResolver = resolveSession) {
       if (!origin || origin !== c.env.APP_ORIGIN)
         throw new ApiError(403, "BAD_ORIGIN", "Request origin is not allowed.");
       await rateLimit(c.env, "user:" + userId, 120, 60000);
+      const ip = c.req.header("CF-Connecting-IP");
+      if (ip && c.env.RATE_LIMIT_SECRET && c.env.RATE_LIMIT_SECRET.length >= 32)
+        await rateLimit(
+          c.env,
+          "write-ip:" + (await hashedIp(c.env, ip)),
+          300,
+          60000,
+        );
     }
     await next();
   });
@@ -337,7 +355,13 @@ export function createApp(resolveUser: UserResolver = resolveSession) {
   protectedApi.post("/analyses", async (c) => {
     const input = await body(
       c,
-      z.object({ resumeId: z.string().uuid(), jobId: z.string().uuid() }),
+      z.object({
+        resumeId: z.string().uuid(),
+        jobId: z.string().uuid(),
+        expectedResumeRevision: z.number().int().positive().optional(),
+        expectedJobRevision: z.number().int().positive().optional(),
+        stage: z.enum(["student", "job-seeker", "professional"]).optional(),
+      }),
     );
     return c.json(
       await service.createAnalysis(
@@ -345,6 +369,11 @@ export function createApp(resolveUser: UserResolver = resolveSession) {
         c.get("userId"),
         input.resumeId,
         input.jobId,
+        {
+          resumeRevision: input.expectedResumeRevision,
+          jobRevision: input.expectedJobRevision,
+          stage: input.stage,
+        },
       ),
       201,
     );

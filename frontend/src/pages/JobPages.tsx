@@ -16,6 +16,7 @@ import { analyze } from "../../../shared/scoring";
 import { db, storageError } from "../storage/workspace";
 import { saveEditedJob } from "../services/jobSync";
 import { recordFeature } from "../services/productMetrics";
+import { queueReview } from "../services/reviewSync";
 import { useWorkspace } from "../storage/WorkspaceContext";
 
 export function JobsPage() {
@@ -26,8 +27,9 @@ export function JobsPage() {
     try {
       await db.transaction(
         "rw",
-        [db.jobs, db.analyses, db.jobLinks, db.jobQueue],
+        [db.jobs, db.analyses, db.jobLinks, db.jobQueue, db.reviewQueue],
         async () => {
+          await db.reviewQueue.where("jobId").equals(id).delete();
           await db.jobQueue.where("localId").equals(id).delete();
           await db.jobLinks.where("localId").equals(id).delete();
           await db.jobs.delete(id);
@@ -214,6 +216,11 @@ export function AnalysisPage() {
   const [resumeId, setResumeId] = useState("");
   const [jobId, setJobId] = useState(params.get("job") || "");
   const [result, setResult] = useState<ReturnType<typeof analyze>>();
+  const [source, setSource] = useState<{
+    resume: string;
+    description: string;
+    stage: typeof settings.stage;
+  }>();
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   function run(e: FormEvent) {
@@ -222,18 +229,26 @@ export function AnalysisPage() {
     const j = jobs.find((x) => x.id === jobId);
     if (!r || !j) return;
     setResult(analyze(r.content, j.description, settings.stage));
+    setSource({
+      resume: JSON.stringify(r.content),
+      description: j.description,
+      stage: settings.stage,
+    });
     setSaved(false);
   }
   async function save() {
     if (!result) return;
     try {
+      const id = crypto.randomUUID();
       await db.analyses.add({
-        id: crypto.randomUUID(),
+        id,
         resumeId,
         jobId,
         result,
         createdAt: Date.now(),
       });
+      if (source)
+        await queueReview(id, resumeId, jobId, source).catch(() => undefined);
       void recordFeature("match_saved");
       await refresh();
       setSaved(true);

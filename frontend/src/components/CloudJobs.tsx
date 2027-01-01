@@ -160,6 +160,28 @@ export function CloudJobs({ owner }: { owner: string }) {
       await db.jobLinks.delete(id);
     });
   }
+  async function deleteCloud(id: string) {
+    await ensureOwner();
+    await api("/jobs/" + encodeURIComponent(id), "DELETE", undefined, owner);
+    await db.transaction(
+      "rw",
+      db.jobLinks,
+      db.jobQueue,
+      db.reviewQueue,
+      async () => {
+        const links = await db.jobLinks.where("owner").equals(owner).toArray();
+        for (const link of links.filter((item) => item.cloudId === id)) {
+          await db.jobQueue.delete(link.id);
+          await db.reviewQueue
+            .where("jobId")
+            .equals(link.localId)
+            .and((task) => task.owner === owner)
+            .delete();
+          await db.jobLinks.delete(link.id);
+        }
+      },
+    );
+  }
   async function copy(id: string) {
     await ensureOwner();
     const cloud = await fetchJob(id, owner);
@@ -258,6 +280,20 @@ export function CloudJobs({ owner }: { owner: string }) {
                 }}
               >
                 Copy locally
+              </button>
+              <button
+                className="secondary danger"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Delete this cloud job and its cloud reviews? Local copies remain.",
+                    )
+                  )
+                    void action(() => deleteCloud(job.id));
+                }}
+              >
+                Delete cloud job
               </button>
             </div>
           ))}

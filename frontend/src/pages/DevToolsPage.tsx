@@ -1,4 +1,14 @@
 import { useState } from "react";
+import {
+  Button,
+  Card,
+  IconButton,
+  Notice,
+  Overlay,
+  TabExample,
+  ToastExample,
+} from "../components/ui/Controls";
+import { Plus } from "lucide-react";
 import { clearLocalMetrics, localMetrics } from "../services/productMetrics";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 
@@ -31,8 +41,7 @@ export function DevToolsPage() {
           }}
         />
       </section>
-      <section className="panel form-stack">
-        <h2>Control gallery</h2>
+      <Card title="Control gallery">
         <p>Development-only examples of workspace controls.</p>
         <label>
           Text input
@@ -73,10 +82,42 @@ export function DevToolsPage() {
             Clear display
           </button>
         </div>
-        <p role="status">
-          Status and error text use the same semantic styles as product pages.
+        <div className="actions">
+          <Button variant="primary">Primary</Button>
+          <Button disabled>Disabled</Button>
+          <IconButton label="Example add">
+            <Plus size={16} />
+          </IconButton>
+          <span className="ui-badge">Badge</span>
+          <span className="avatar" aria-label="Example avatar">
+            E
+          </span>
+        </div>
+        <TabExample />
+        <div className="actions">
+          <Overlay title="Example dialog">
+            <p>Dialog content</p>
+          </Overlay>
+          <Overlay title="Example drawer" drawer>
+            <p>Drawer content</p>
+          </Overlay>
+          <ToastExample />
+        </div>
+        <details>
+          <summary>Dropdown menu</summary>
+          <Button>Example option</Button>
+        </details>
+        <p>
+          <span title="A native tooltip">Tooltip example</span>
         </p>
-      </section>
+        <div
+          className="ui-skeleton"
+          aria-label="Loading example"
+          role="status"
+        />
+        <Notice kind="empty">No saved items yet.</Notice>
+        <Notice kind="error">Example error message.</Notice>
+      </Card>
     </div>
   );
 }

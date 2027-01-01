@@ -150,6 +150,7 @@ export function PrivacyPage() {
           db.syncQueue,
           db.jobLinks,
           db.jobQueue,
+          db.reviewQueue,
         ],
         async () => {
           await Promise.all([
@@ -162,6 +163,7 @@ export function PrivacyPage() {
             db.syncQueue.clear(),
             db.jobLinks.clear(),
             db.jobQueue.clear(),
+            db.reviewQueue.clear(),
           ]);
           await db.settings.put(defaultSettings);
         },

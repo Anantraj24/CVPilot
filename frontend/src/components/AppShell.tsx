@@ -20,6 +20,7 @@ import { db } from "../storage/workspace";
 import { currentUser } from "../services/cloudApi";
 import { drainSync, setSyncOwner } from "../services/syncManager";
 import { drainJobSync } from "../services/jobSync";
+import { drainReviewSync } from "../services/reviewSync";
 const nav = [
   { to: "/app", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/app/resumes", label: "Resumes", icon: Files },
@@ -52,6 +53,7 @@ export function AppShell() {
         setSyncOwner(user?.id ?? null);
         await drainSync();
         await drainJobSync();
+        await drainReviewSync();
       } catch {
         /* Local editing remains available. */
       }

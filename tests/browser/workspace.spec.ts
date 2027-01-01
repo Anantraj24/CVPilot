@@ -208,3 +208,22 @@ test("local diagnostics and opt-in metrics settings", async ({ page }) => {
     page.getByRole("heading", { name: "Control gallery" }),
   ).toBeVisible();
 });
+
+test("downloads a text PDF from the resume editor", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/app/new");
+  await page.getByLabel("Resume title").fill("PDF test");
+  await page.getByRole("button", { name: "Create resume" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Example Candidate");
+  await page.getByLabel("Skills (comma separated)").fill("React, Python");
+  const download = page.waitForEvent("download", { timeout: 60000 });
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const file = await download;
+  await file.saveAs(testInfo.outputPath("resume.pdf"));
+  expect(file.suggestedFilename()).toBe("Example_Candidate_CVPilot.pdf");
+  const { readFile } = await import("node:fs/promises");
+  const bytes = await readFile((await file.path())!);
+  expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(bytes.length).toBeGreaterThan(1000);
+});

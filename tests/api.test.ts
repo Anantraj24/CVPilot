@@ -173,9 +173,13 @@ describe("cloud workspace isolation", () => {
       description: "React required. Build web applications.",
     });
     expect(job.status).toBe(201);
-    const { id: jobId } = (await job.json()) as { id: string };
+    const { id: jobId, revision: jobRevision } = (await job.json()) as {
+      id: string;
+      revision: number;
+    };
     const list = (await (await request("/resumes", "a")).json()) as {
       id: string;
+      revision: number;
     }[];
     expect(
       (await request("/analyses", "b", "POST", { jobId, resumeId: list[0].id }))
@@ -186,6 +190,51 @@ describe("cloud workspace isolation", () => {
       resumeId: list[0].id,
     });
     expect(analysis.status).toBe(201);
+    expect(
+      (
+        await request("/analyses", "a", "POST", {
+          jobId,
+          resumeId: list[0].id,
+          expectedResumeRevision: 999,
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await request("/analyses", "a", "POST", {
+          jobId,
+          resumeId: list[0].id,
+          expectedJobRevision: 999,
+        })
+      ).status,
+    ).toBe(409);
+    const staged = await request("/analyses", "a", "POST", {
+      jobId,
+      resumeId: list[0].id,
+      expectedResumeRevision: list[0].revision,
+      expectedJobRevision: jobRevision,
+      stage: "student",
+    });
+    expect(staged.status).toBe(201);
+    const concurrent = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        request("/analyses", "a", "POST", {
+          jobId,
+          resumeId: list[0].id,
+          stage: "student",
+        }),
+      ),
+    );
+    const ids = await Promise.all(
+      concurrent.map(async (response) => {
+        expect(response.status).toBe(201);
+        return ((await response.json()) as { id: string }).id;
+      }),
+    );
+    expect(new Set(ids).size).toBe(1);
+    expect(
+      ((await staged.json()) as { result: { stage: string } }).result.stage,
+    ).toBe("student");
     expect(
       ((await analysis.json()) as { result: { version: string } }).result
         .version,
@@ -253,4 +302,55 @@ describe("optional product metrics", () => {
       .first();
     expect(row).toBeNull();
   });
+});
+
+it("limits writes by hashed client IP when configured", async () => {
+  const { hashedIp } = await import("../backend/src/security");
+  const configured = {
+    ...env,
+    RATE_LIMIT_SECRET: "test-secret-at-least-thirty-two-characters",
+  };
+  const ip = "192.0.2.10";
+  const key =
+    "write-ip:" +
+    (await hashedIp(configured, ip)) +
+    ":" +
+    Math.floor(Date.now() / 60000);
+  await env.DB.prepare(
+    "INSERT OR REPLACE INTO rate_limits (key,count,expires_at) VALUES (?,300,?)",
+  )
+    .bind(key, Date.now() + 60000)
+    .run();
+  const response = await app.request(
+    "/api/v1/feedback",
+    {
+      method: "POST",
+      headers: {
+        "x-test-user": "a",
+        Origin: origin,
+        "CF-Connecting-IP": ip,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        category: "other",
+        message: "Synthetic feedback message",
+      }),
+    },
+    configured,
+  );
+  expect(response.status).toBe(429);
+  expect((await response.text()).includes(ip)).toBe(false);
+});
+
+it("maps database quota errors without exposing provider details", async () => {
+  const unavailable = createApp(async () => {
+    throw new Error("D1 quota exceeded: private detail");
+  });
+  const response = await unavailable.request("/api/v1/resumes", {}, env);
+  expect(response.status).toBe(503);
+  const body = (await response.json()) as {
+    error: { code: string; message: string };
+  };
+  expect(body.error.code).toBe("QUOTA_EXCEEDED");
+  expect(body.error.message).not.toContain("private detail");
 });

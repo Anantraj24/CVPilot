@@ -1,6 +1,7 @@
 import Dexie, { type Table } from "dexie";
 import type { SyncLink, SyncTask } from "../services/syncManager";
 import type { JobSyncTask } from "../services/jobSync";
+import type { ReviewSyncTask } from "../services/reviewSync";
 import { readResume, type Resume } from "../../../shared/resume";
 import type { JobInput } from "../../../shared/jobs";
 import type { Analysis } from "../../../shared/scoring";
@@ -44,6 +45,7 @@ export type Settings = {
   theme: "light" | "dark" | "system";
   hideGettingStarted?: boolean;
   shareUsageMetrics?: boolean;
+  reviewSyncOwners?: string[];
   goal?: "build" | "compare" | "organize";
 };
 class Workspace extends Dexie {
@@ -56,6 +58,7 @@ class Workspace extends Dexie {
   syncQueue!: Table<SyncTask, string>;
   jobLinks!: Table<JobLink, string>;
   jobQueue!: Table<JobSyncTask, string>;
+  reviewQueue!: Table<ReviewSyncTask, string>;
   constructor() {
     super("cvpilot-workspace");
     this.version(1).stores({
@@ -71,6 +74,7 @@ class Workspace extends Dexie {
     });
     this.version(3).stores({ jobLinks: "id,owner,localId" });
     this.version(4).stores({ jobQueue: "id,owner,localId" });
+    this.version(5).stores({ reviewQueue: "id,owner,resumeId,jobId" });
   }
 }
 export const db = new Workspace();
@@ -115,12 +119,16 @@ export async function saveResume(
 export async function deleteResume(id: string) {
   await db.transaction(
     "rw",
-    db.resumes,
-    db.versions,
-    db.analyses,
-    db.syncLinks,
-    db.syncQueue,
+    [
+      db.resumes,
+      db.versions,
+      db.analyses,
+      db.syncLinks,
+      db.syncQueue,
+      db.reviewQueue,
+    ],
     async () => {
+      await db.reviewQueue.where("resumeId").equals(id).delete();
       const links = await db.syncLinks.where("localId").equals(id).toArray();
       await db.syncQueue.bulkDelete(links.map((l) => l.id));
       await db.syncLinks.bulkDelete(links.map((l) => l.id));

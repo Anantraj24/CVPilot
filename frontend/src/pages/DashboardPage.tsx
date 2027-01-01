@@ -15,6 +15,7 @@ import { db, storageError } from "../storage/workspace";
 export function DashboardPage() {
   const { settings, resumes, jobs, analyses, refresh, ready } = useWorkspace();
   const [message, setMessage] = useState("");
+  const [scoreResume, setScoreResume] = useState("");
   const steps = [
     { label: "Add a resume", done: resumes.length > 0, to: "/app/import" },
     {
@@ -201,27 +202,46 @@ export function DashboardPage() {
               roles and are not employer ATS scores.
             </p>
           </div>
+          <label>
+            Filter by resume
+            <select
+              value={scoreResume}
+              onChange={(e) => setScoreResume(e.target.value)}
+            >
+              <option value="">All resumes</option>
+              {resumes.map((resume) => (
+                <option key={resume.id} value={resume.id}>
+                  {resume.title}
+                </option>
+              ))}
+            </select>
+          </label>
           <ol className="score-history">
-            {analyses.slice(0, 8).map((review) => (
-              <li key={review.id}>
-                <div>
-                  <strong>
-                    {jobs.find((job) => job.id === review.jobId)?.title ||
-                      "Saved review"}
-                  </strong>
-                  <small>
-                    {new Date(review.createdAt).toLocaleDateString()}
-                  </small>
-                </div>
-                <meter
-                  min={0}
-                  max={100}
-                  value={review.result.score}
-                  aria-label="Match score"
-                />
-                <span>{review.result.score}/100</span>
-              </li>
-            ))}
+            {analyses
+              .filter(
+                (review) => !scoreResume || review.resumeId === scoreResume,
+              )
+              .slice(0, 8)
+              .map((review) => (
+                <li key={review.id}>
+                  <div>
+                    <strong>
+                      {jobs.find((job) => job.id === review.jobId)?.title ||
+                        "Saved review"}
+                    </strong>
+                    <small>
+                      {new Date(review.createdAt).toLocaleDateString()}
+                    </small>
+                  </div>
+                  <meter
+                    min={0}
+                    max={100}
+                    value={review.result.score}
+                    aria-label="Match score"
+                  />
+                  <span>{review.result.score}/100</span>
+                </li>
+              ))}
           </ol>
         </section>
       )}
@@ -265,6 +285,47 @@ export function DashboardPage() {
             </Link>
           </div>
         )}
+      </section>
+      <section className="panel form-stack">
+        <div className="panel-heading">
+          <h2>Recent target jobs</h2>
+          <Link className="text-link" to="/app/jobs">
+            Job library <ArrowRight size={16} />
+          </Link>
+        </div>
+        {jobs.length ? (
+          jobs.slice(0, 4).map((job) => (
+            <Link
+              className="list-row"
+              key={job.id}
+              to={"/app/analyze?job=" + job.id}
+            >
+              <div>
+                <strong>{job.title || "Untitled role"}</strong>
+                <small>{job.company || "No company"}</small>
+              </div>
+              <ArrowRight size={16} />
+            </Link>
+          ))
+        ) : (
+          <p>
+            No target jobs saved yet.{" "}
+            <Link className="text-link" to="/app/jobs/new">
+              Add a job
+            </Link>
+          </p>
+        )}
+      </section>
+      <section className="panel form-stack">
+        <h2>Local AI readiness</h2>
+        <p>
+          {"gpu" in navigator
+            ? "This browser exposes WebGPU. Model compatibility still needs to be checked in the editor."
+            : "WebGPU was not detected. Manual editing and rule-based suggestions remain available."}
+        </p>
+        <Link className="secondary" to="/app/resumes">
+          Open resume library
+        </Link>
       </section>
       <div className="privacy-note">
         <LockKeyhole size={18} />

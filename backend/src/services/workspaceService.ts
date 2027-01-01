@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/d1";
 import * as s from "../../../database/schema";
 import { readResume, resumeText, type Resume } from "../../../shared/resume";
 import { extractRequirements, type JobInput } from "../../../shared/jobs";
-import { analyze } from "../../../shared/scoring";
+import { analyze, type CareerStage } from "../../../shared/scoring";
 import { ApiError, notFound } from "../errors";
 import type { Env } from "../types";
 
@@ -300,31 +300,50 @@ export async function createAnalysis(
   userId: string,
   resumeId: string,
   jobId: string,
+  expected?: {
+    resumeRevision?: number;
+    jobRevision?: number;
+    stage?: CareerStage;
+  },
 ) {
   const record = await getResume(env, userId, resumeId),
     job = await getJob(env, userId, jobId);
+  if (
+    (expected?.resumeRevision !== undefined &&
+      expected.resumeRevision !== record.revision) ||
+    (expected?.jobRevision !== undefined &&
+      expected.jobRevision !== job.revision)
+  )
+    throw new ApiError(
+      409,
+      "REVISION_CONFLICT",
+      "The source versions changed. Sync the sources and retry.",
+    );
   const [profile] = await database(env)
     .select({ stage: s.profiles.careerStage })
     .from(s.profiles)
     .where(eq(s.profiles.userId, userId))
     .limit(1);
   const stage =
-    profile?.stage === "student" || profile?.stage === "professional"
+    expected?.stage ??
+    (profile?.stage === "student" || profile?.stage === "professional"
       ? profile.stage
-      : "job-seeker";
-  const [existing] = await database(env)
-    .select()
-    .from(s.analyses)
-    .where(
-      and(
-        eq(s.analyses.userId, userId),
-        eq(s.analyses.resumeVersionId, record.currentVersionId!),
-        eq(s.analyses.jobId, jobId),
-        eq(s.analyses.jobRevision, job.revision),
-        eq(s.analyses.careerStage, stage),
-      ),
-    )
-    .limit(1);
+      : "job-seeker");
+  const findExisting = () =>
+    database(env)
+      .select()
+      .from(s.analyses)
+      .where(
+        and(
+          eq(s.analyses.userId, userId),
+          eq(s.analyses.resumeVersionId, record.currentVersionId!),
+          eq(s.analyses.jobId, jobId),
+          eq(s.analyses.jobRevision, job.revision),
+          eq(s.analyses.careerStage, stage),
+        ),
+      )
+      .limit(1);
+  const [existing] = await findExisting();
   if (existing)
     return {
       id: existing.id,
@@ -335,7 +354,7 @@ export async function createAnalysis(
     analysisId = id(),
     now = Date.now();
   const inserted = await env.DB.prepare(
-    "INSERT INTO analyses (id,user_id,resume_version_id,job_id,job_revision,career_stage,score,scoring_version,result_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM analyses WHERE user_id=?) < 50",
+    "INSERT INTO analyses (id,user_id,resume_version_id,job_id,job_revision,career_stage,score,scoring_version,result_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM analyses WHERE user_id=?) < 50 AND NOT EXISTS (SELECT 1 FROM analyses WHERE user_id=? AND resume_version_id=? AND job_id=? AND job_revision=? AND career_stage=?)",
   )
     .bind(
       analysisId,
@@ -349,14 +368,27 @@ export async function createAnalysis(
       JSON.stringify(result),
       now,
       userId,
+      userId,
+      record.currentVersionId!,
+      jobId,
+      job.revision,
+      stage,
     )
     .run();
-  if (!inserted.meta.changes)
+  if (!inserted.meta.changes) {
+    const [concurrent] = await findExisting();
+    if (concurrent)
+      return {
+        id: concurrent.id,
+        result: JSON.parse(concurrent.resultJson) as ReturnType<typeof analyze>,
+        createdAt: concurrent.createdAt,
+      };
     throw new ApiError(
       409,
       "ANALYSIS_LIMIT",
       "The cloud limit is 50 analyses.",
     );
+  }
   return { id: analysisId, result, createdAt: now };
 }
 export async function listAnalyses(env: Env, userId: string, offset: number) {
