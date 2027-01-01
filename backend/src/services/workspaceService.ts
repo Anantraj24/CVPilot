@@ -9,6 +9,43 @@ import type { Env } from "../types";
 
 const database = (env: Env) => drizzle(env.DB, { schema: s });
 const id = () => crypto.randomUUID();
+// Count only a newly committed record. The statement runs in the same D1
+// transaction as the write, so retries and failed writes do not inflate usage.
+function countUsage(
+  env: Env,
+  userId: string,
+  kind: "cloud_saves_count" | "analyses_count",
+  table: "resumes" | "jobs" | "analyses",
+  recordId: string,
+  now: number,
+  versionId?: string,
+  previousChanged = false,
+) {
+  const day = new Date(now).toISOString().slice(0, 10);
+  const saves = kind === "cloud_saves_count" ? 1 : 0;
+  const analyses = kind === "analyses_count" ? 1 : 0;
+  return env.DB.prepare(
+    "INSERT INTO daily_usage (user_id,usage_date,analyses_count,cloud_saves_count,exports_count,updated_at) " +
+      "SELECT ?,?,?,?,0,? WHERE EXISTS (SELECT 1 FROM " +
+      table +
+      " WHERE id=? AND user_id=?" +
+      (versionId ? " AND current_version_id=?" : "") +
+      (previousChanged ? " AND changes()=1" : "") +
+      ") " +
+      "ON CONFLICT(user_id,usage_date) DO UPDATE SET analyses_count=analyses_count+excluded.analyses_count, " +
+      "cloud_saves_count=cloud_saves_count+excluded.cloud_saves_count,updated_at=excluded.updated_at",
+  ).bind(
+    userId,
+    day,
+    analyses,
+    saves,
+    now,
+    recordId,
+    userId,
+    ...(versionId ? [versionId] : []),
+  );
+}
+
 async function checksum(text: string) {
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -81,6 +118,15 @@ export async function createResume(
       userId,
       versionId,
     ),
+    countUsage(
+      env,
+      userId,
+      "cloud_saves_count",
+      "resumes",
+      resumeId,
+      now,
+      versionId,
+    ),
   ]);
   if (!results[0].meta.changes && clientId) {
     const [existing] = await database(env)
@@ -140,6 +186,15 @@ export async function updateResume(
     env.DB.prepare(
       "DELETE FROM resume_versions WHERE resume_id IN (SELECT id FROM resumes WHERE id=? AND user_id=? AND current_version_id=?) AND version_number <= (SELECT revision-20 FROM resumes WHERE id=? AND user_id=?)",
     ).bind(resumeId, userId, versionId, resumeId, userId),
+    countUsage(
+      env,
+      userId,
+      "cloud_saves_count",
+      "resumes",
+      resumeId,
+      now,
+      versionId,
+    ),
   ]);
   if (!results[0].meta.changes) {
     await getResume(env, userId, resumeId);
@@ -216,10 +271,10 @@ export async function createJob(
 ) {
   const jobId = clientId || id(),
     now = Date.now();
-  const result = await env.DB.prepare(
-    "INSERT OR IGNORE INTO jobs (id,user_id,company_name,job_title,location,description_raw,description_json,status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'saved',?,? WHERE (SELECT count(*) FROM jobs WHERE user_id=?) < 30",
-  )
-    .bind(
+  const [result] = await env.DB.batch([
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO jobs (id,user_id,company_name,job_title,location,description_raw,description_json,status,created_at,updated_at) SELECT ?,?,?,?,?,?,?,'saved',?,? WHERE (SELECT count(*) FROM jobs WHERE user_id=?) < 30",
+    ).bind(
       jobId,
       userId,
       job.company,
@@ -230,8 +285,18 @@ export async function createJob(
       now,
       now,
       userId,
-    )
-    .run();
+    ),
+    countUsage(
+      env,
+      userId,
+      "cloud_saves_count",
+      "jobs",
+      jobId,
+      now,
+      undefined,
+      true,
+    ),
+  ]);
   if (!result.meta.changes && clientId) {
     const [existing] = await database(env)
       .select()
@@ -264,23 +329,33 @@ export async function updateJob(
   job: JobInput,
   revision: number,
 ) {
-  const rows = await database(env)
-    .update(s.jobs)
-    .set({
-      ...job,
-      revision: revision + 1,
-      descriptionJson: JSON.stringify(extractRequirements(job.description)),
-      updatedAt: Date.now(),
-    })
-    .where(
-      and(
-        eq(s.jobs.id, jobId),
-        eq(s.jobs.userId, userId),
-        eq(s.jobs.revision, revision),
-      ),
-    )
-    .returning();
-  if (rows[0]) return rows[0];
+  const now = Date.now();
+  const [updated] = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE jobs SET company_name=?,job_title=?,location=?,description_raw=?,description_json=?,revision=revision+1,updated_at=? WHERE id=? AND user_id=? AND revision=?",
+    ).bind(
+      job.company,
+      job.title,
+      job.location,
+      job.description,
+      JSON.stringify(extractRequirements(job.description)),
+      now,
+      jobId,
+      userId,
+      revision,
+    ),
+    countUsage(
+      env,
+      userId,
+      "cloud_saves_count",
+      "jobs",
+      jobId,
+      now,
+      undefined,
+      true,
+    ),
+  ]);
+  if (updated.meta.changes) return getJob(env, userId, jobId);
   await getJob(env, userId, jobId);
   throw new ApiError(
     409,
@@ -353,10 +428,10 @@ export async function createAnalysis(
   const result = analyze(record.content, job.description, stage),
     analysisId = id(),
     now = Date.now();
-  const inserted = await env.DB.prepare(
-    "INSERT INTO analyses (id,user_id,resume_version_id,job_id,job_revision,career_stage,score,scoring_version,result_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM analyses WHERE user_id=?) < 50 AND NOT EXISTS (SELECT 1 FROM analyses WHERE user_id=? AND resume_version_id=? AND job_id=? AND job_revision=? AND career_stage=?)",
-  )
-    .bind(
+  const [inserted] = await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO analyses (id,user_id,resume_version_id,job_id,job_revision,career_stage,score,scoring_version,result_json,created_at) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM analyses WHERE user_id=?) < 50 AND NOT EXISTS (SELECT 1 FROM analyses WHERE user_id=? AND resume_version_id=? AND job_id=? AND job_revision=? AND career_stage=?)",
+    ).bind(
       analysisId,
       userId,
       record.currentVersionId!,
@@ -373,8 +448,9 @@ export async function createAnalysis(
       jobId,
       job.revision,
       stage,
-    )
-    .run();
+    ),
+    countUsage(env, userId, "analyses_count", "analyses", analysisId, now),
+  ]);
   if (!inserted.meta.changes) {
     const [concurrent] = await findExisting();
     if (concurrent)
@@ -470,10 +546,20 @@ export async function usageSummary(env: Env, userId: string) {
       .from(s.analyses)
       .where(eq(s.analyses.userId, userId)),
   ]);
+  const day = new Date().toISOString().slice(0, 10);
+  const [daily] = await db
+    .select()
+    .from(s.usage)
+    .where(and(eq(s.usage.userId, userId), eq(s.usage.date, day)))
+    .limit(1);
   return {
     resumes: resumes.length,
     jobs: jobs.length,
     analyses: analyses.length,
+    today: {
+      analyses: daily?.analysesCount ?? 0,
+      cloudSaves: daily?.cloudSavesCount ?? 0,
+    },
     limits: { resumes: 10, jobs: 30, analyses: 50, versions: 20 },
   };
 }

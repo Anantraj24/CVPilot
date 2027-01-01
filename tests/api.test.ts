@@ -354,3 +354,57 @@ it("maps database quota errors without exposing provider details", async () => {
   expect(body.error.code).toBe("QUOTA_EXCEEDED");
   expect(body.error.message).not.toContain("private detail");
 });
+
+it("counts successful cloud writes once, not retries or conflicts", async () => {
+  await env.DB.prepare(
+    "INSERT INTO user (id,name,email,emailVerified,createdAt,updatedAt) VALUES ('c','C','c@example.test',1,1,1)",
+  ).run();
+  const resumeId = crypto.randomUUID(),
+    jobId = crypto.randomUUID();
+  const resumeInput = {
+    clientId: resumeId,
+    title: "Test",
+    content: emptyResume(),
+  };
+  const jobInput = {
+    clientId: jobId,
+    title: "Developer",
+    company: "Example",
+    location: "Remote",
+    description: "React required. Build web applications.",
+  };
+  expect((await request("/resumes", "c", "POST", resumeInput)).status).toBe(
+    201,
+  );
+  expect((await request("/resumes", "c", "POST", resumeInput)).status).toBe(
+    201,
+  );
+  expect((await request("/jobs", "c", "POST", jobInput)).status).toBe(201);
+  expect((await request("/jobs", "c", "POST", jobInput)).status).toBe(201);
+  expect(
+    (
+      await request("/jobs/" + jobId, "c", "PATCH", {
+        ...jobInput,
+        revision: 1,
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await request("/jobs/" + jobId, "c", "PATCH", {
+        ...jobInput,
+        revision: 1,
+      })
+    ).status,
+  ).toBe(409);
+  expect(
+    (await request("/analyses", "c", "POST", { resumeId, jobId })).status,
+  ).toBe(201);
+  expect(
+    (await request("/analyses", "c", "POST", { resumeId, jobId })).status,
+  ).toBe(201);
+  const usage = (await (await request("/usage", "c")).json()) as {
+    today: { cloudSaves: number; analyses: number };
+  };
+  expect(usage.today).toEqual({ cloudSaves: 3, analyses: 1 });
+});

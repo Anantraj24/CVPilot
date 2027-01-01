@@ -31,3 +31,10 @@ Job revision conflicts, idempotent job creation and account-binding checks are c
 - `pnpm test:preview`: 1 production offline-shell test passed.
 - A synthetic downloaded PDF was rendered with Poppler and its text extracted successfully. This is not a substitute for external reader and device testing.
 - Review sync was tested against an isolated browser API mock and D1 integration tests, not live OAuth or production services.
+
+## Performance and usage follow-up
+
+- Quality passed 30 unit/integration tests and enforced the initial bundle budget.
+- 19 browser tests and 1 production offline-shell test passed.
+- D1 tests verify daily counts do not increase on idempotent retries or conflicts.
+- Initial static graph: 180,550 bytes JavaScript and 4,940 bytes CSS, gzip, in the local build.

@@ -6,6 +6,12 @@ const usageSchema = z.object({
   resumes: z.number().int().nonnegative(),
   jobs: z.number().int().nonnegative(),
   analyses: z.number().int().nonnegative(),
+  today: z
+    .object({
+      analyses: z.number().int().nonnegative(),
+      cloudSaves: z.number().int().nonnegative(),
+    })
+    .optional(),
   limits: z.object({
     resumes: z.number().int().positive(),
     jobs: z.number().int().positive(),
@@ -38,6 +44,12 @@ export function CloudUsage({ owner }: { owner: string }) {
         <p>Loading usage…</p>
       ) : (
         <>
+          {usage.today && (
+            <p>
+              Today (UTC): {usage.today.cloudSaves} cloud saves ·{" "}
+              {usage.today.analyses} new reviews
+            </p>
+          )}
           {(["resumes", "jobs", "analyses"] as const).map((key) => (
             <div className="finding" key={key}>
               <div className="panel-heading">

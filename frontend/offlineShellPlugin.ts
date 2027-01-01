@@ -1,4 +1,5 @@
 import type { Plugin } from "vite";
+import { gzipSync } from "node:zlib";
 
 export function offlineShell(): Plugin {
   return {
@@ -18,6 +19,31 @@ export function offlineShell(): Plugin {
       Object.entries(bundle).forEach(([name, entry]) => {
         if (entry.type === "chunk" && entry.isEntry) include(name);
         if (name.endsWith(".css")) assets.add(name);
+      });
+      const initial = [...assets];
+      // The entry imports route modules directly. Some shared route chunks have
+      // no facadeModuleId, so follow entry dynamic imports rather than names.
+      // Do not follow their dynamic imports: AI and exports stay on demand.
+      Object.values(bundle).forEach((entry) => {
+        if (entry.type === "chunk" && entry.isEntry)
+          entry.dynamicImports.forEach(include);
+      });
+      const sizes = initial.map((name) => {
+        const entry = bundle[name];
+        const content = entry.type === "chunk" ? entry.code : entry.source;
+        return { name, gzipBytes: gzipSync(content).length };
+      });
+      this.emitFile({
+        type: "asset",
+        fileName: "bundle-budget.json",
+        source: JSON.stringify({
+          initialJavaScriptGzip: sizes
+            .filter((x) => x.name.endsWith(".js"))
+            .reduce((n, x) => n + x.gzipBytes, 0),
+          initialCssGzip: sizes
+            .filter((x) => x.name.endsWith(".css"))
+            .reduce((n, x) => n + x.gzipBytes, 0),
+        }),
       });
       const files = [
         "/",
