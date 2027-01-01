@@ -1,3 +1,4 @@
+import { FeedbackPage } from "./pages/FeedbackPage";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { PublicLayout, LandingPage, InfoPage } from "./pages/PublicPages";
@@ -5,12 +6,14 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { ResumeLibrary, NewResume, ResumeEditor } from "./pages/ResumePages";
 import { ImportPage } from "./pages/ImportPage";
 import { JobsPage, JobForm, AnalysisPage } from "./pages/JobPages";
+import { CloudPage } from "./pages/CloudPage";
 import { SettingsPage, PrivacyPage } from "./pages/SettingsPages";
 export default function App() {
   return (
     <Routes>
       <Route element={<PublicLayout />}>
         <Route index element={<LandingPage />} />
+        <Route path="feedback" element={<FeedbackPage />} />
         {["methodology", "privacy", "terms", "faq", "changelog"].map((page) => (
           <Route key={page} path={page} element={<InfoPage page={page} />} />
         ))}
@@ -25,6 +28,7 @@ export default function App() {
         <Route path="jobs/new" element={<JobForm />} />
         <Route path="analyze" element={<AnalysisPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="cloud" element={<CloudPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

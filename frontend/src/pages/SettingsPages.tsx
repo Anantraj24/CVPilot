@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import {
   db,
@@ -62,6 +63,9 @@ export function SettingsPage() {
             <option value="dark">Dark</option>
           </select>
         </label>
+        <Link className="secondary" to="/app/cloud">
+          Cloud account & sync
+        </Link>
         <button className="primary" onClick={() => void save()}>
           Save settings
         </button>
@@ -92,11 +96,15 @@ export function PrivacyPage() {
     try {
       await db.transaction(
         "rw",
-        db.resumes,
-        db.versions,
-        db.jobs,
-        db.analyses,
-        db.settings,
+        [
+          db.resumes,
+          db.versions,
+          db.jobs,
+          db.analyses,
+          db.settings,
+          db.syncLinks,
+          db.syncQueue,
+        ],
         async () => {
           await Promise.all([
             db.resumes.clear(),
@@ -104,6 +112,8 @@ export function PrivacyPage() {
             db.jobs.clear(),
             db.analyses.clear(),
             db.settings.clear(),
+            db.syncLinks.clear(),
+            db.syncQueue.clear(),
           ]);
           await db.settings.put(defaultSettings);
         },

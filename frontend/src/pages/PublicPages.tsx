@@ -39,6 +39,7 @@ export function PublicLayout() {
           <Link to="/privacy">Privacy</Link>
           <Link to="/terms">Terms</Link>
           <Link to="/changelog">Changelog</Link>
+          <Link to="/feedback">Feedback</Link>
         </div>
       </footer>
     </div>

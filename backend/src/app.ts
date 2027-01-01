@@ -200,13 +200,21 @@ export function createApp(resolveUser: UserResolver = resolveSession) {
     c.json(await service.listResumes(c.env, c.get("userId"), offset(c))),
   );
   protectedApi.post("/resumes", async (c) => {
-    const input = await body(c, z.object({ title, content: resumeSchema }));
+    const input = await body(
+      c,
+      z.object({
+        title,
+        content: resumeSchema,
+        clientId: z.string().uuid().optional(),
+      }),
+    );
     return c.json(
       await service.createResume(
         c.env,
         c.get("userId"),
         input.title,
         input.content,
+        input.clientId,
       ),
       201,
     );

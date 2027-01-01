@@ -58,20 +58,47 @@ export async function createResume(
   userId: string,
   title: string,
   content: Resume,
+  clientId?: string,
 ) {
-  const resumeId = id(),
+  const resumeId = clientId || id(),
     versionId = id(),
     now = Date.now(),
     json = JSON.stringify(content),
     hash = await checksum(json);
   const results = await env.DB.batch([
     env.DB.prepare(
-      "INSERT INTO resumes (id,user_id,title,target_role,current_version_id,revision,created_at,updated_at) SELECT ?,?,?, '',?,1,?,? WHERE (SELECT count(*) FROM resumes WHERE user_id=?) < 10",
+      "INSERT OR IGNORE INTO resumes (id,user_id,title,target_role,current_version_id,revision,created_at,updated_at) SELECT ?,?,?, '',?,1,?,? WHERE (SELECT count(*) FROM resumes WHERE user_id=?) < 10",
     ).bind(resumeId, userId, title, versionId, now, now, userId),
     env.DB.prepare(
-      "INSERT INTO resume_versions (id,resume_id,version_number,source,content_json,plain_text,change_summary,checksum,created_at) SELECT ?,id,1,'cloud',?,?, 'Initial version',?,? FROM resumes WHERE id=? AND user_id=?",
-    ).bind(versionId, json, resumeText(content), hash, now, resumeId, userId),
+      "INSERT INTO resume_versions (id,resume_id,version_number,source,content_json,plain_text,change_summary,checksum,created_at) SELECT ?,id,1,'cloud',?,?, 'Initial version',?,? FROM resumes WHERE id=? AND user_id=? AND current_version_id=?",
+    ).bind(
+      versionId,
+      json,
+      resumeText(content),
+      hash,
+      now,
+      resumeId,
+      userId,
+      versionId,
+    ),
   ]);
+  if (!results[0].meta.changes && clientId) {
+    const [existing] = await database(env)
+      .select()
+      .from(s.resumes)
+      .where(and(eq(s.resumes.id, clientId), eq(s.resumes.userId, userId)))
+      .limit(1);
+    if (existing) {
+      const record = await getResume(env, userId, clientId);
+      if (record.title === title && JSON.stringify(record.content) === json)
+        return record;
+      throw new ApiError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "This upload differs from the saved resume.",
+      );
+    }
+  }
   if (!results[0].meta.changes)
     throw new ApiError(
       409,

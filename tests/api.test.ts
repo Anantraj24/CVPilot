@@ -114,6 +114,23 @@ describe("cloud workspace isolation", () => {
       ).status,
     ).toBe(200);
   });
+  it("makes retried resume creation idempotent", async () => {
+    const clientId = crypto.randomUUID(),
+      payload = { clientId, title: "Retry", content: emptyResume() };
+    const first = await request("/resumes", "b", "POST", payload);
+    expect(first.status).toBe(201);
+    const again = await request("/resumes", "b", "POST", payload);
+    expect(again.status).toBe(201);
+    expect(((await again.json()) as { id: string }).id).toBe(clientId);
+    expect(
+      (
+        await request("/resumes", "b", "POST", {
+          ...payload,
+          title: "Different",
+        })
+      ).status,
+    ).toBe(409);
+  });
   it("validates bodies and computes analyses server-side", async () => {
     expect(
       (await request("/jobs", "a", "POST", { description: "short" })).status,

@@ -109,3 +109,49 @@ test("rejects a mismatched file signature", async ({ page }) => {
   });
   await expect(page.getByRole("alert")).toContainText("contents do not match");
 });
+
+test("extracts text from a synthetic digital PDF without uploading it", async ({
+  page,
+}) => {
+  const stream =
+    "BT /F1 12 Tf 50 750 Td (Example Candidate) Tj 0 -20 Td (Skills) Tj 0 -20 Td (React Python) Tj ET";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Length " +
+      Buffer.byteLength(stream) +
+      " >>\nstream\n" +
+      stream +
+      "\nendstream",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += i + 1 + " 0 obj\n" + objects[i] + "\nendobj\n";
+  }
+  const xref = Buffer.byteLength(pdf);
+  pdf += "xref\n0 6\n0000000000 65535 f \n";
+  for (const offset of offsets.slice(1))
+    pdf += String(offset).padStart(10, "0") + " 00000 n \n";
+  pdf += "trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF";
+  const uploads: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() !== "GET") uploads.push(r.url());
+  });
+  await page.goto("/app/import");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "sample.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(pdf),
+  });
+  await expect(
+    page.getByRole("heading", { name: "Review extracted details" }),
+  ).toBeVisible({ timeout: 30000 });
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+    "Example Candidate",
+  );
+  expect(uploads).toEqual([]);
+});

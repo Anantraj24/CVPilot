@@ -27,3 +27,15 @@ Open the address printed by Vite. Run `pnpm quality` for formatting, lint, types
 | Architecture and verification          | docs                        |
 
 The Worker owns API requests. The browser renders the interface and processes original files locally. No production cloud resources are created by the local commands.
+
+## Verification and cloud setup
+
+```sh
+pnpm db:migrate:local
+pnpm quality
+pnpm exec playwright install chromium
+pnpm test:e2e
+pnpm test:preview
+```
+
+Guest mode works without credentials. Cloud sign-in requires Google OAuth and Worker secrets; see [deployment preparation](docs/DEPLOYMENT.md). Resume sync is opt-in per document. Jobs and analyses currently remain local unless created through the authenticated API. The [build tracker](docs/BUILD_STATUS.md) lists remaining acceptance work.

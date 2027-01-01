@@ -1,4 +1,5 @@
 import Dexie, { type Table } from "dexie";
+import type { SyncLink, SyncTask } from "../services/syncManager";
 import { readResume, type Resume } from "../../../shared/resume";
 import type { JobInput } from "../../../shared/jobs";
 import type { Analysis } from "../../../shared/scoring";
@@ -39,6 +40,8 @@ class Workspace extends Dexie {
   jobs!: Table<LocalJob, string>;
   analyses!: Table<SavedAnalysis, string>;
   settings!: Table<Settings, string>;
+  syncLinks!: Table<SyncLink, string>;
+  syncQueue!: Table<SyncTask, string>;
   constructor() {
     super("cvpilot-workspace");
     this.version(1).stores({
@@ -47,6 +50,10 @@ class Workspace extends Dexie {
       jobs: "id,checksum,updatedAt",
       analyses: "id,resumeId,jobId,createdAt",
       settings: "id",
+    });
+    this.version(2).stores({
+      syncLinks: "id,owner,localId",
+      syncQueue: "id,owner,localId",
     });
   }
 }
@@ -57,7 +64,11 @@ export const defaultSettings: Settings = {
   stage: "student",
   theme: "system",
 };
-export async function saveResume(item: LocalResume, checkpoint = false) {
+export async function saveResume(
+  item: LocalResume,
+  checkpoint = false,
+  sync = true,
+) {
   const content = readResume(item.content);
   await db.transaction("rw", db.resumes, db.versions, async () => {
     await db.resumes.put({ ...item, content, updatedAt: Date.now() });
@@ -78,13 +89,30 @@ export async function saveResume(item: LocalResume, checkpoint = false) {
         );
     }
   });
+  if (sync) {
+    const { queueEditedResume, drainSync } =
+      await import("../services/syncManager");
+    await queueEditedResume(item);
+    void drainSync().catch(() => undefined);
+  }
 }
 export async function deleteResume(id: string) {
-  await db.transaction("rw", db.resumes, db.versions, db.analyses, async () => {
-    await db.resumes.delete(id);
-    await db.versions.where("resumeId").equals(id).delete();
-    await db.analyses.where("resumeId").equals(id).delete();
-  });
+  await db.transaction(
+    "rw",
+    db.resumes,
+    db.versions,
+    db.analyses,
+    db.syncLinks,
+    db.syncQueue,
+    async () => {
+      const links = await db.syncLinks.where("localId").equals(id).toArray();
+      await db.syncQueue.bulkDelete(links.map((l) => l.id));
+      await db.syncLinks.bulkDelete(links.map((l) => l.id));
+      await db.resumes.delete(id);
+      await db.versions.where("resumeId").equals(id).delete();
+      await db.analyses.where("resumeId").equals(id).delete();
+    },
+  );
 }
 export async function exportLocalData() {
   return db.transaction(

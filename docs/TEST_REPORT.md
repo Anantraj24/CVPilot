@@ -1,7 +1,7 @@
 # Test report
 
-Foundation and local workspace: typecheck, lint, unit tests and production build pass. Playwright Chromium tests cover manual resume creation, job review, scoring and persistence; mobile navigation; synthetic DOCX import/export; and invalid file signatures. Browser tests use a local Worker and synthetic data. PDF import, accessibility audit, cloud sync and real OAuth remain unverified.
+Local checks: pnpm quality runs formatting, lint, strict types, Vitest and the production build. The unit and D1 suites cover deterministic scoring, schemas, proposal guards, ownership, revision conflicts, idempotent creation, restore and account deletion.
 
-The browser download from Playwright's CDN was unavailable in the execution environment; tests were run with a separately installed local Chromium binary. Standard environments can use `pnpm exec playwright install chromium`.
+Playwright checks guest creation, job analysis and persistence, mobile navigation, synthetic PDF/DOCX import, DOCX export, invalid signatures and axe scans at 390px and 1440px. The production preview test checks offline navigation and local creation without caching API responses.
 
-Cloud backend: Miniflare D1 integration tests exercise ownership isolation, revision conflicts, version restore, validation, server-side analysis and account deletion. Authentication is injected only in tests; live Google OAuth has not been verified. Production build passes.
+Google OAuth, real Turnstile delivery and WebGPU inference need owner-configured services or compatible hardware and were not verified. Browser scans do not establish full WCAG conformance. No production performance measurements have been collected.

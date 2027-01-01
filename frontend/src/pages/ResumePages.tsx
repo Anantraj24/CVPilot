@@ -1,3 +1,4 @@
+import { CopilotPanel } from "../components/CopilotPanel";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -151,6 +152,10 @@ export function ResumeEditor() {
   const [notice, setNotice] = useState("");
   const [versions, setVersions] = useState<number>(0);
   const [tab, setTab] = useState<"edit" | "preview">("edit");
+  const [history, setHistory] = useState<{ past: Resume[]; future: Resume[] }>({
+    past: [],
+    future: [],
+  });
   useEffect(() => {
     let active = true;
     if (id)
@@ -169,9 +174,31 @@ export function ResumeEditor() {
   }, [id]);
   function update(content: Resume) {
     if (record) {
+      setHistory((h) => ({
+        past: [...h.past, record.content].slice(-50),
+        future: [],
+      }));
       setRecord({ ...record, content });
       setNotice("Unsaved changes");
     }
+  }
+  function undo(redo = false) {
+    if (!record) return;
+    const next = redo ? history.future[0] : history.past.at(-1);
+    if (!next) return;
+    setHistory(
+      redo
+        ? {
+            past: [...history.past, record.content],
+            future: history.future.slice(1),
+          }
+        : {
+            past: history.past.slice(0, -1),
+            future: [record.content, ...history.future],
+          },
+    );
+    setRecord({ ...record, content: next });
+    setNotice("Unsaved changes");
   }
   async function save(checkpoint = true) {
     if (!record) return;
@@ -235,6 +262,21 @@ export function ResumeEditor() {
           <p role="status">{notice || "Saved locally"}</p>
         </div>
         <div className="actions">
+          <button
+            className="secondary"
+            disabled={!history.past.length}
+            onClick={() => undo()}
+          >
+            Undo
+          </button>
+          <button
+            className="secondary"
+            disabled={!history.future.length}
+            onClick={() => undo(true)}
+          >
+            Redo
+          </button>
+
           <button className="secondary" onClick={() => void save()}>
             <Save size={16} /> Save version
           </button>
@@ -297,6 +339,42 @@ export function ResumeEditor() {
                 update({ ...r, basics: { ...r.basics, links: v.split("\n") } })
               }
             />
+          </section>
+          <CopilotPanel resume={r} onApply={update} />
+          <section className="panel form-stack">
+            <h2>Appearance</h2>
+            <label>
+              Template
+              <select
+                value={r.settings.template}
+                onChange={(e) =>
+                  update({
+                    ...r,
+                    settings: {
+                      ...r.settings,
+                      template: e.target
+                        .value as Resume["settings"]["template"],
+                    },
+                  })
+                }
+              >
+                <option value="classic">Classic</option>
+                <option value="modern">Modern</option>
+              </select>
+            </label>
+            <label className="check-label">
+              <input
+                type="checkbox"
+                checked={r.settings.compact}
+                onChange={(e) =>
+                  update({
+                    ...r,
+                    settings: { ...r.settings, compact: e.target.checked },
+                  })
+                }
+              />{" "}
+              Compact spacing
+            </label>
           </section>
           <section className="panel form-stack">
             <h2>Profile</h2>

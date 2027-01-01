@@ -21,4 +21,36 @@
     "APP_ORIGIN": "http://localhost:5173",
     "PUBLIC_LOCAL_AI_ENABLED": "true",
   },
+  "env": {
+    "preview": {
+      "vars": {
+        "APP_ENV": "preview",
+        "APP_ORIGIN": "https://replace-me.example.invalid",
+        "PUBLIC_LOCAL_AI_ENABLED": "true",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "cvpilot-preview",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "../database/migrations",
+        },
+      ],
+    },
+    "production": {
+      "vars": {
+        "APP_ENV": "production",
+        "APP_ORIGIN": "https://replace-me.example.invalid",
+        "PUBLIC_LOCAL_AI_ENABLED": "true",
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "cvpilot-production",
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "../database/migrations",
+        },
+      ],
+    },
+  },
 }

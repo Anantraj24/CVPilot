@@ -2,7 +2,14 @@ import { sectionNames, type Resume } from "../../../shared/resume";
 import { labels } from "../services/exportResume";
 export function ResumePreview({ resume: r }: { resume: Resume }) {
   return (
-    <article className="resume-preview" aria-label="Resume preview">
+    <article
+      className={
+        "resume-preview " +
+        r.settings.template +
+        (r.settings.compact ? " compact" : "")
+      }
+      aria-label="Resume preview"
+    >
       <h2>{r.basics.name || "Your name"}</h2>
       <p className="contact-line">
         {[r.basics.email, r.basics.phone, r.basics.location, ...r.basics.links]

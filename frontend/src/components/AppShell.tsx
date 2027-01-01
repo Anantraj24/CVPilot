@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { NavLink, Outlet, Link } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -9,9 +10,13 @@ import {
   CircleHelp,
   ArrowUpRight,
   FileText,
+  Cloud,
 } from "lucide-react";
 import { Brand } from "./Brand";
 import { useWorkspace } from "../storage/WorkspaceContext";
+import { db } from "../storage/workspace";
+import { currentUser } from "../services/cloudApi";
+import { drainSync, setSyncOwner } from "../services/syncManager";
 const nav = [
   { to: "/app", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/app/resumes", label: "Resumes", icon: Files },
@@ -20,6 +25,30 @@ const nav = [
 ];
 export function AppShell() {
   const { settings, error, ready, refresh } = useWorkspace();
+  useEffect(() => {
+    let alive = true;
+    async function resumeSync() {
+      if (!navigator.onLine || !(await db.syncLinks.count())) return;
+      try {
+        const user = await currentUser();
+        if (!alive) return;
+        setSyncOwner(user?.id ?? null);
+        await drainSync();
+      } catch {
+        /* Local editing remains available. */
+      }
+    }
+    void resumeSync();
+    const online = () => void resumeSync();
+    window.addEventListener("online", online);
+    const timer = window.setInterval(online, 30000);
+    return () => {
+      alive = false;
+      window.removeEventListener("online", online);
+      window.clearInterval(timer);
+      setSyncOwner(null);
+    };
+  }, []);
   return (
     <div className="app-shell">
       <a className="skip" href="#main">
@@ -38,6 +67,10 @@ export function AppShell() {
         </nav>
         <div className="side-bottom">
           <nav className="side-nav" aria-label="Settings navigation">
+            <NavLink to="/app/cloud">
+              <Cloud size={19} />
+              Cloud sync
+            </NavLink>
             <NavLink to="/app/settings">
               <Settings2 size={19} />
               Settings
