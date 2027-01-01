@@ -16,6 +16,7 @@ export class CloudError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -38,13 +39,16 @@ export async function api(
   const value: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const parsed = z
-      .object({ error: z.object({ message: z.string() }) })
+      .object({
+        error: z.object({ message: z.string(), code: z.string().optional() }),
+      })
       .safeParse(value);
     throw new CloudError(
       response.status,
       parsed.success
         ? parsed.data.error.message
         : "Cloud request failed. Please retry.",
+      parsed.success ? parsed.data.error.code : undefined,
     );
   }
   return value;

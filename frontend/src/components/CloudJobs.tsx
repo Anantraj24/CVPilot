@@ -113,9 +113,14 @@ export function CloudJobs({ owner }: { owner: string }) {
         snapshot: snapshot(result),
       });
     } catch (e) {
-      if (e instanceof CloudError && e.status === 409) {
-        const cloud = await fetchJob(link.cloudId, owner).catch(() => null);
-        if (cloud && snapshot(cloud) === snapshot(job)) {
+      if (
+        e instanceof CloudError &&
+        e.status === 409 &&
+        (e.code === "JOB_CONFLICT" || e.code === "REVISION_CONFLICT")
+      ) {
+        // Only offer a choice when a real cloud record can be loaded.
+        const cloud = await fetchJob(link.cloudId, owner);
+        if (snapshot(cloud) === snapshot(job)) {
           await db.jobLinks.put({
             ...link,
             revision: cloud.revision,

@@ -53,3 +53,89 @@ test("edits a local job and explicitly syncs to the selected account", async ({
   expect(ownerHeader).toBe("test-owner");
   expect(saved[0].title).toBe("Frontend developer");
 });
+
+for (const conflict of [false, true]) {
+  test(
+    conflict
+      ? "offers choices for an existing cloud job conflict"
+      : "shows job limit without offering conflict choices",
+    async ({ page }) => {
+      let cloudId = "";
+      let lookups = 0;
+      await page.route("**/api/v1/**", async (route) => {
+        const req = route.request();
+        const path = new URL(req.url()).pathname;
+        if (path.endsWith("/config/public")) {
+          await route.fulfill({
+            json: {
+              googleEnabled: true,
+              turnstileSiteKey: null,
+              localAiEnabled: false,
+            },
+          });
+        } else if (path.endsWith("/me")) {
+          await route.fulfill({
+            json: {
+              user: {
+                id: "test-owner",
+                name: "Example",
+                email: "example@example.test",
+              },
+            },
+          });
+        } else if (path.endsWith("/jobs") && req.method() === "POST") {
+          cloudId = (req.postDataJSON() as { clientId: string }).clientId;
+          await route.fulfill({
+            status: 409,
+            json: {
+              error: {
+                code: conflict ? "JOB_CONFLICT" : "JOB_LIMIT",
+                message: conflict
+                  ? "This job differs from the saved cloud version."
+                  : "The cloud limit is 30 jobs.",
+              },
+            },
+          });
+        } else if (cloudId && path.endsWith("/" + cloudId)) {
+          lookups++;
+          await route.fulfill({
+            json: {
+              id: cloudId,
+              revision: 2,
+              company: "",
+              title: "Other role",
+              location: "",
+              description: "Different cloud description.",
+            },
+          });
+        } else {
+          await route.fulfill({ json: [] });
+        }
+      });
+      await page.goto("/app/jobs/new");
+      await page.getByLabel("Title (optional)").fill("Developer");
+      await page
+        .getByLabel("Job description", { exact: true })
+        .fill("React required. Build web applications.");
+      await page.getByRole("button", { name: "Review requirements" }).click();
+      await page.getByRole("button", { name: "Save job" }).click();
+      await page.getByRole("link", { name: "Cloud sync" }).click();
+      page.once("dialog", (dialog) => dialog.accept());
+      await page.getByRole("button", { name: "Sync job" }).click();
+      if (conflict) {
+        await expect(
+          page.getByRole("button", { name: "Keep local" }),
+        ).toBeVisible();
+        expect(lookups).toBe(1);
+      } else {
+        await expect(
+          page.getByText("The cloud limit is 30 jobs.", { exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Keep local" }),
+        ).toHaveCount(0);
+        expect(lookups).toBe(0);
+      }
+    },
+  );
+}
