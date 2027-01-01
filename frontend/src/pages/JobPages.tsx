@@ -14,6 +14,7 @@ import {
 } from "../../../shared/jobs";
 import { analyze } from "../../../shared/scoring";
 import { db, storageError } from "../storage/workspace";
+import { saveEditedJob } from "../services/jobSync";
 import { useWorkspace } from "../storage/WorkspaceContext";
 
 export function JobsPage() {
@@ -24,8 +25,9 @@ export function JobsPage() {
     try {
       await db.transaction(
         "rw",
-        [db.jobs, db.analyses, db.jobLinks],
+        [db.jobs, db.analyses, db.jobLinks, db.jobQueue],
         async () => {
+          await db.jobQueue.where("localId").equals(id).delete();
           await db.jobLinks.where("localId").equals(id).delete();
           await db.jobs.delete(id);
           await db.analyses.where("jobId").equals(id).delete();
@@ -139,7 +141,7 @@ export function JobForm() {
           setError("Job not found.");
           return;
         }
-        await db.jobs.put({ ...job, id, checksum, updatedAt: Date.now() });
+        await saveEditedJob({ ...job, id, checksum, updatedAt: Date.now() });
       } else await db.jobs.add({ ...job, id, checksum, updatedAt: Date.now() });
       await refresh();
       navigate("/app/analyze?job=" + id);

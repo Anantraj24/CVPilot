@@ -26,6 +26,9 @@ export type SyncTask = {
 };
 let activeOwner: string | null = null;
 let processing = false;
+export function getSyncOwner() {
+  return activeOwner;
+}
 export function setSyncOwner(owner: string | null) {
   activeOwner = owner;
 }

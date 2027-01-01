@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { FileUp, ShieldCheck } from "lucide-react";
+import { ImportSectionReview } from "../components/ImportSectionReview";
 import type { Resume } from "../../../shared/resume";
 import { importResume } from "../services/importResume";
 import { saveResume, storageError } from "../storage/workspace";
@@ -168,6 +169,20 @@ export function ImportPage() {
               }
             />
           </label>
+          <label>
+            Location
+            <input
+              maxLength={150}
+              value={resume.basics.location}
+              onChange={(e) =>
+                setResume({
+                  ...resume,
+                  basics: { ...resume.basics, location: e.target.value },
+                })
+              }
+            />
+          </label>
+          <ImportSectionReview resume={resume} onChange={setResume} />
           <details>
             <summary>Compare extracted source text</summary>
             <pre className="source-text">{source}</pre>

@@ -9,3 +9,10 @@ Google OAuth, real Turnstile delivery and WebGPU inference need owner-configured
 The focused V8 coverage run reported 100% branches for shared/scoring.ts and shared/resume.ts. A 90% branch gate is now part of the quality command. This is code coverage, not proof of scoring validity.
 
 Job revision conflicts, idempotent job creation and account-binding checks are covered by D1 integration tests. Cloud job UI uses a browser test with an isolated API stub.
+
+## January 2027: workspace and linked-job update
+
+- `pnpm quality`: formatting, lint, strict TypeScript, 23 unit/integration tests and production build passed.
+- `pnpm test:e2e`: 13 Chromium tests passed, including keyboard quick actions, guide persistence, linked-job offline retry and accessibility smoke checks.
+- `pnpm test:preview`: 1 production offline-shell test passed.
+- Browser checks used synthetic data and a local Chromium executable. Real Google OAuth, Turnstile, GPU inference, external PDF readers and physical-device testing remain unverified.

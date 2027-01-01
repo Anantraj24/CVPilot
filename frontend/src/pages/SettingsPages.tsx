@@ -51,6 +51,25 @@ export function SettingsPage() {
           </select>
         </label>
         <label>
+          Workspace goal
+          <select
+            value={draft.goal || ""}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                goal: e.target.value
+                  ? (e.target.value as Settings["goal"])
+                  : undefined,
+              })
+            }
+          >
+            <option value="">Not selected</option>
+            <option value="build">Build a resume</option>
+            <option value="compare">Compare with a role</option>
+            <option value="organize">Organize my library</option>
+          </select>
+        </label>
+        <label>
           Theme
           <select
             value={draft.theme}
@@ -105,6 +124,7 @@ export function PrivacyPage() {
           db.syncLinks,
           db.syncQueue,
           db.jobLinks,
+          db.jobQueue,
         ],
         async () => {
           await Promise.all([
@@ -116,6 +136,7 @@ export function PrivacyPage() {
             db.syncLinks.clear(),
             db.syncQueue.clear(),
             db.jobLinks.clear(),
+            db.jobQueue.clear(),
           ]);
           await db.settings.put(defaultSettings);
         },

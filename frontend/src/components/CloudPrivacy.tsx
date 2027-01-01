@@ -32,10 +32,11 @@ export function CloudPrivacy({
     await api("/me", "DELETE", { confirmation: "DELETE MY ACCOUNT" }, owner);
     await db.transaction(
       "rw",
-      [db.syncLinks, db.syncQueue, db.jobLinks],
+      [db.syncLinks, db.syncQueue, db.jobLinks, db.jobQueue],
       async () => {
         await db.syncLinks.where("owner").equals(owner).delete();
         await db.syncQueue.where("owner").equals(owner).delete();
+        await db.jobQueue.where("owner").equals(owner).delete();
         await db.jobLinks.where("owner").equals(owner).delete();
       },
     );

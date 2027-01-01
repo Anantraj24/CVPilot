@@ -10,8 +10,36 @@ import {
   Clock3,
 } from "lucide-react";
 import { useWorkspace } from "../storage/WorkspaceContext";
+import { useState } from "react";
+import { db, storageError } from "../storage/workspace";
 export function DashboardPage() {
-  const { settings, resumes, jobs, analyses } = useWorkspace();
+  const { settings, resumes, jobs, analyses, refresh, ready } = useWorkspace();
+  const [message, setMessage] = useState("");
+  const steps = [
+    { label: "Add a resume", done: resumes.length > 0, to: "/app/import" },
+    {
+      label: "Save a job description",
+      done: jobs.length > 0,
+      to: "/app/jobs/new",
+    },
+    {
+      label: "Run a match review",
+      done: analyses.length > 0,
+      to: "/app/analyze",
+    },
+  ];
+  async function toggleGuide() {
+    try {
+      await db.settings.put({
+        ...settings,
+        hideGettingStarted: !settings.hideGettingStarted,
+      });
+      await refresh();
+      setMessage("");
+    } catch (e) {
+      setMessage(storageError(e));
+    }
+  }
   return (
     <div className="page-stack">
       <div className="page-heading">
@@ -27,6 +55,68 @@ export function DashboardPage() {
           </p>
         </div>
       </div>
+      {ready && (
+        <section className="panel form-stack" aria-labelledby="getting-started">
+          <div className="panel-heading">
+            <div>
+              <h2 id="getting-started">Getting started</h2>
+              <p>
+                {steps.filter((step) => step.done).length} of 3 steps complete
+              </p>
+            </div>
+            <button className="secondary" onClick={() => void toggleGuide()}>
+              {settings.hideGettingStarted ? "Show guide" : "Hide guide"}
+            </button>
+          </div>
+          {!settings.hideGettingStarted && !settings.goal && (
+            <p>
+              Choose a workspace goal in{" "}
+              <Link className="text-link" to="/app/settings">
+                Settings
+              </Link>{" "}
+              to personalize your next step.
+            </p>
+          )}
+          {!settings.hideGettingStarted && settings.goal && (
+            <p>
+              Suggested next step:{" "}
+              <Link
+                className="text-link"
+                to={
+                  settings.goal === "build"
+                    ? "/app/new"
+                    : settings.goal === "compare"
+                      ? "/app/analyze"
+                      : "/app/resumes"
+                }
+              >
+                {settings.goal === "build"
+                  ? "Create a resume"
+                  : settings.goal === "compare"
+                    ? "Compare a role"
+                    : "Open resume library"}
+              </Link>
+            </p>
+          )}
+          {!settings.hideGettingStarted && (
+            <ol className="guide-steps">
+              {steps.map((step) => (
+                <li key={step.label}>
+                  <span>{step.label}</span>
+                  {step.done ? (
+                    <strong>Complete</strong>
+                  ) : (
+                    <Link className="text-link" to={step.to}>
+                      Start <ArrowRight size={16} />
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+          {message && <p role="alert">{message}</p>}
+        </section>
+      )}
       <section className="desk-hero">
         <div className="desk-copy">
           <div className="eyebrow accent-text">START HERE</div>
@@ -102,6 +192,39 @@ export function DashboardPage() {
           </Link>
         ))}
       </div>
+      {!!analyses.length && (
+        <section className="panel form-stack" aria-labelledby="recent-scores">
+          <div>
+            <h2 id="recent-scores">Recent match scores</h2>
+            <p>
+              Latest local reviews, newest first. Scores can refer to different
+              roles and are not employer ATS scores.
+            </p>
+          </div>
+          <ol className="score-history">
+            {analyses.slice(0, 8).map((review) => (
+              <li key={review.id}>
+                <div>
+                  <strong>
+                    {jobs.find((job) => job.id === review.jobId)?.title ||
+                      "Saved review"}
+                  </strong>
+                  <small>
+                    {new Date(review.createdAt).toLocaleDateString()}
+                  </small>
+                </div>
+                <meter
+                  min={0}
+                  max={100}
+                  value={review.result.score}
+                  aria-label="Match score"
+                />
+                <span>{review.result.score}/100</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <section className="panel">
         <div className="panel-heading">
           <div>

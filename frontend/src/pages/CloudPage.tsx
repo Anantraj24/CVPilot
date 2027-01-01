@@ -1,6 +1,7 @@
 import { CloudReviews } from "../components/CloudReviews";
 import { CloudJobs } from "../components/CloudJobs";
 import { CloudPrivacy } from "../components/CloudPrivacy";
+import { CloudUsage } from "../components/CloudUsage";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Cloud, LogIn, LogOut, RefreshCw, Download } from "lucide-react";
@@ -135,7 +136,7 @@ export function CloudPage() {
         <h1>Cloud workspace</h1>
         <p>
           Cloud sync is optional. Only structured resumes you select are
-          uploaded.
+          uploaded automatically. Jobs and reviews have separate controls below.
         </p>
       </div>
       {message && (
@@ -186,6 +187,7 @@ export function CloudPage() {
       </section>
       {user && (
         <>
+          <CloudUsage owner={user.id} />
           <section className="panel form-stack">
             <div className="panel-heading">
               <h2>Local resumes</h2>

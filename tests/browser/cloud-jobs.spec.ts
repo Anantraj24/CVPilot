@@ -139,3 +139,66 @@ for (const conflict of [false, true]) {
     },
   );
 }
+
+test("syncs edits only after a job has been linked", async ({
+  page,
+  context,
+}) => {
+  let saved: Record<string, unknown> | undefined;
+  let patches = 0;
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    let body: unknown = [];
+    if (path.endsWith("/config/public"))
+      body = {
+        googleEnabled: true,
+        turnstileSiteKey: null,
+        localAiEnabled: false,
+      };
+    else if (path.endsWith("/me"))
+      body = {
+        user: {
+          id: "test-owner",
+          name: "Example",
+          email: "example@example.test",
+        },
+      };
+    else if (path.endsWith("/jobs") && req.method() === "POST") {
+      const input = req.postDataJSON() as Record<string, unknown>;
+      saved = { ...input, id: input.clientId, revision: 1 };
+      body = saved;
+    } else if (path.endsWith("/jobs")) body = saved ? [saved] : [];
+    else if (
+      saved &&
+      path.endsWith("/" + String(saved.id)) &&
+      req.method() === "PATCH"
+    ) {
+      patches++;
+      saved = { ...saved, ...req.postDataJSON(), revision: 2 };
+      body = saved;
+    }
+    await route.fulfill({ json: body });
+  });
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.goto("/app/jobs/new");
+  await page.getByLabel("Title (optional)").fill("Developer");
+  await page
+    .getByLabel("Job description", { exact: true })
+    .fill("React required. Build web applications.");
+  await page.getByRole("button", { name: "Review requirements" }).click();
+  await page.getByRole("button", { name: "Save job" }).click();
+  await page.getByRole("link", { name: "Cloud sync" }).click();
+  await page.getByRole("button", { name: "Sync job" }).click();
+  await expect(page.getByText("Linked to cloud")).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole("link", { name: "Job library" }).first().click();
+  await page.getByRole("link", { name: "Edit" }).click();
+  await page.getByLabel("Title (optional)").fill("Updated Developer");
+  await page.getByRole("button", { name: "Review requirements" }).click();
+  await page.getByRole("button", { name: "Save job" }).click();
+  expect(patches).toBe(0);
+  await context.setOffline(false);
+  await expect.poll(() => patches, { timeout: 40000 }).toBe(1);
+  expect(saved?.title).toBe("Updated Developer");
+});

@@ -38,7 +38,7 @@ pnpm test:e2e
 pnpm test:preview
 ```
 
-Guest mode works without credentials. Cloud sign-in requires Google OAuth and Worker secrets; see [deployment preparation](docs/DEPLOYMENT.md). Resume sync is opt-in per document. Jobs and cloud reviews can be explicitly synced from Cloud sync; job edits require another sync. The [build tracker](docs/BUILD_STATUS.md) lists remaining acceptance work.
+Guest mode works without credentials. Cloud sign-in requires Google OAuth and Worker secrets; see [deployment preparation](docs/DEPLOYMENT.md). Resume sync is opt-in per document. Select jobs in Cloud sync to enable future edit synchronization for that account. Cloud reviews remain explicit. The [build tracker](docs/BUILD_STATUS.md) lists remaining acceptance work.
 
 ## Follow a request
 
@@ -50,4 +50,4 @@ The authenticated route in `backend/src/app.ts` validates the input and calls
 `createJob` in `backend/src/services/workspaceService.ts`. That service writes
 the owner's job to D1 and returns its revision. The component stores the revision
 and snapshot in IndexedDB via `frontend/src/storage/workspace.ts` and refreshes
-the cloud list. Later edits stay local until explicitly synced.
+the cloud list. After the first explicit sync, edits to that linked job are queued locally and retried when the same account is signed in. Unlinking stops future sync; it does not delete the cloud copy.

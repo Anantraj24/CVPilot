@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, Link } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -13,10 +13,13 @@ import {
   Cloud,
 } from "lucide-react";
 import { Brand } from "./Brand";
+import { QuickActions } from "./QuickActions";
+import { WorkspaceRouteBoundary } from "./WorkspaceRouteBoundary";
 import { useWorkspace } from "../storage/WorkspaceContext";
 import { db } from "../storage/workspace";
 import { currentUser } from "../services/cloudApi";
 import { drainSync, setSyncOwner } from "../services/syncManager";
+import { drainJobSync } from "../services/jobSync";
 const nav = [
   { to: "/app", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/app/resumes", label: "Resumes", icon: Files },
@@ -25,15 +28,30 @@ const nav = [
 ];
 export function AppShell() {
   const { settings, error, ready, refresh } = useWorkspace();
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     async function resumeSync() {
-      if (!navigator.onLine || !(await db.syncLinks.count())) return;
+      if (
+        !navigator.onLine ||
+        (!(await db.syncLinks.count()) && !(await db.jobLinks.count()))
+      )
+        return;
       try {
         const user = await currentUser();
         if (!alive) return;
         setSyncOwner(user?.id ?? null);
         await drainSync();
+        await drainJobSync();
       } catch {
         /* Local editing remains available. */
       }
@@ -102,7 +120,9 @@ export function AppShell() {
             <FileText size={17} /> Resume workspace
           </div>
           <div className="header-right">
-            <span className="status-dot" /> <span>Local mode</span>
+            <QuickActions />
+            <span className="status-dot" />{" "}
+            <span role="status">{online ? "Local mode" : "Offline"}</span>
             <Link
               className="avatar"
               to="/app/settings"
@@ -119,7 +139,9 @@ export function AppShell() {
               {error} <button onClick={() => void refresh()}>Retry</button>
             </div>
           )}
-          <Outlet />
+          <WorkspaceRouteBoundary>
+            <Outlet />
+          </WorkspaceRouteBoundary>
         </main>
       </div>
       <nav className="bottom-nav" aria-label="Mobile workspace navigation">

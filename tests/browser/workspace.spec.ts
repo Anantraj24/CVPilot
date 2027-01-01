@@ -155,3 +155,36 @@ test("extracts text from a synthetic digital PDF without uploading it", async ({
   );
   expect(uploads).toEqual([]);
 });
+
+test("getting started follows local work and remembers visibility", async ({
+  page,
+}) => {
+  await page.goto("/app");
+  await expect(page.getByText("0 of 3 steps complete")).toBeVisible();
+  await page.getByRole("button", { name: "Hide guide" }).click();
+  await expect(page.getByRole("button", { name: "Show guide" })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Show guide" }).click();
+  await expect(page.getByText("Add a resume")).toBeVisible();
+});
+
+test("quick actions support keyboard search and navigation", async ({
+  page,
+}) => {
+  await page.goto("/app");
+  await expect(
+    page.getByRole("button", { name: "Quick actions" }),
+  ).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Quick actions" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Search actions").fill("job");
+  await dialog.getByRole("link", { name: "Add job description" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Add a job description" }),
+  ).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

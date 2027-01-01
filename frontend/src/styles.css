@@ -918,3 +918,36 @@ progress {
 .dialog-content h2 {
   font-size: 1.4rem;
 }
+
+.guide-steps,
+.score-history {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.guide-steps li,
+.score-history li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+.guide-steps li,
+.score-history li > div {
+  justify-content: space-between;
+}
+.score-history li > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.score-history meter {
+  width: min(25%, 12rem);
+}
+@media (max-width: 480px) {
+  .score-history li {
+    flex-wrap: wrap;
+  }
+}

@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import type { SyncLink, SyncTask } from "../services/syncManager";
+import type { JobSyncTask } from "../services/jobSync";
 import { readResume, type Resume } from "../../../shared/resume";
 import type { JobInput } from "../../../shared/jobs";
 import type { Analysis } from "../../../shared/scoring";
@@ -41,6 +42,8 @@ export type Settings = {
   name: string;
   stage: "student" | "job-seeker" | "professional";
   theme: "light" | "dark" | "system";
+  hideGettingStarted?: boolean;
+  goal?: "build" | "compare" | "organize";
 };
 class Workspace extends Dexie {
   resumes!: Table<LocalResume, string>;
@@ -51,6 +54,7 @@ class Workspace extends Dexie {
   syncLinks!: Table<SyncLink, string>;
   syncQueue!: Table<SyncTask, string>;
   jobLinks!: Table<JobLink, string>;
+  jobQueue!: Table<JobSyncTask, string>;
   constructor() {
     super("cvpilot-workspace");
     this.version(1).stores({
@@ -65,6 +69,7 @@ class Workspace extends Dexie {
       syncQueue: "id,owner,localId",
     });
     this.version(3).stores({ jobLinks: "id,owner,localId" });
+    this.version(4).stores({ jobQueue: "id,owner,localId" });
   }
 }
 export const db = new Workspace();

@@ -30,6 +30,8 @@ export function CloudJobs({ owner }: { owner: string }) {
   const { jobs, refresh } = useWorkspace();
   const [remote, setRemote] = useState<CloudJob[]>([]),
     [conflicts, setConflicts] = useState<string[]>([]);
+  const [linked, setLinked] = useState<string[]>([]);
+  const [pending, setPending] = useState<string[]>([]);
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -40,6 +42,9 @@ export function CloudJobs({ owner }: { owner: string }) {
     );
     const links = await db.jobLinks.where("owner").equals(owner).toArray();
     setConflicts(links.filter((l) => l.revision < 0).map((l) => l.localId));
+    setLinked(links.filter((l) => l.revision !== 0).map((l) => l.localId));
+    const queued = await db.jobQueue.where("owner").equals(owner).toArray();
+    setPending(queued.map((task) => task.localId));
   }, [owner]);
   useEffect(() => {
     void load().catch(() => setMessage("Cloud jobs could not be loaded."));
@@ -148,6 +153,13 @@ export function CloudJobs({ owner }: { owner: string }) {
       setBusy(false);
     }
   }
+  async function unlink(job: LocalJob) {
+    const id = owner + ":" + job.id;
+    await db.transaction("rw", db.jobLinks, db.jobQueue, async () => {
+      await db.jobQueue.delete(id);
+      await db.jobLinks.delete(id);
+    });
+  }
   async function copy(id: string) {
     await ensureOwner();
     const cloud = await fetchJob(id, owner);
@@ -162,7 +174,9 @@ export function CloudJobs({ owner }: { owner: string }) {
     <section className="panel form-stack">
       <h2>Cloud job descriptions</h2>
       <p>
-        Sync a selected job explicitly. Edits stay local until you sync again.
+        Select a job to sync. Future edits to linked jobs sync when this account
+        is signed in. Unlinking stops future sync without deleting the cloud
+        copy.
       </p>
       {jobs.map((job) => (
         <div className="item-editor form-stack" key={job.id}>
@@ -193,7 +207,7 @@ export function CloudJobs({ owner }: { owner: string }) {
               onClick={() => {
                 if (
                   window.confirm(
-                    "Upload or update this job description in your account?",
+                    "Sync this job to your account, including future edits?",
                   )
                 )
                   void action(() => sync(job));
@@ -201,6 +215,29 @@ export function CloudJobs({ owner }: { owner: string }) {
             >
               Sync job
             </button>
+          )}
+          {linked.includes(job.id) && (
+            <div className="actions">
+              <span>
+                {pending.includes(job.id)
+                  ? "Update pending"
+                  : "Linked to cloud"}
+              </span>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Stop syncing this job? The cloud copy will remain.",
+                    )
+                  )
+                    void action(() => unlink(job));
+                }}
+              >
+                Stop sync
+              </button>
+            </div>
           )}
         </div>
       ))}
