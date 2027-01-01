@@ -16,6 +16,7 @@
       "migrations_dir": "../database/migrations",
     },
   ],
+  "triggers": { "crons": ["0 3 * * *"] },
   "vars": {
     "APP_ENV": "development",
     "APP_ORIGIN": "http://localhost:5173",

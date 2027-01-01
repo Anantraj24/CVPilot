@@ -6,6 +6,8 @@ import { drizzle } from "drizzle-orm/d1";
 import * as schema from "../../database/schema";
 import { resumeSchema } from "../../shared/resume";
 import { jobInputSchema } from "../../shared/jobs";
+import { productEventSchema } from "../../shared/productEvents";
+import { recordProductEvent } from "./services/productMetrics";
 import { authConfigured, createAuth } from "./auth";
 import { ApiError, errorResponse } from "./errors";
 import { hashedIp, rateLimit, verifyTurnstile } from "./security";
@@ -355,6 +357,15 @@ export function createApp(resolveUser: UserResolver = resolveSession) {
   protectedApi.delete("/analyses/:id", async (c) => {
     await service.deleteAnalysis(c.env, c.get("userId"), c.req.param("id"));
     return c.json({ ok: true });
+  });
+  protectedApi.post("/metrics", async (c) => {
+    const input = await body(
+      c,
+      z.object({ event: productEventSchema }).strict(),
+    );
+    await rateLimit(c.env, "metrics:" + c.get("userId"), 120, 3600000);
+    await recordProductEvent(c.env, input.event);
+    return c.json({ ok: true }, 201);
   });
   protectedApi.get("/usage", async (c) =>
     c.json(await service.usageSummary(c.env, c.get("userId"))),

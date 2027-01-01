@@ -3,6 +3,8 @@ import { Sparkles } from "lucide-react";
 import type { Resume } from "../../../shared/resume";
 import { tidyText, type ResumeOperation } from "../../../shared/proposals";
 import type { LocalAi } from "../services/localAi";
+import { recordFeature } from "../services/productMetrics";
+import { useWorkspace } from "../storage/WorkspaceContext";
 
 export function CopilotPanel({
   resume,
@@ -11,6 +13,7 @@ export function CopilotPanel({
   resume: Resume;
   onApply: (resume: Resume) => void;
 }) {
+  const { settings } = useWorkspace();
   const [open, setOpen] = useState(false),
     [supported, setSupported] = useState(false),
     [consent, setConsent] = useState(false);
@@ -236,6 +239,29 @@ export function CopilotPanel({
                   Reject
                 </button>
               </div>
+              {settings.shareUsageMetrics && (
+                <div className="actions">
+                  <span>Was this suggestion helpful?</span>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      void recordFeature("suggestion_helpful");
+                      setMessage("Thanks for your feedback.");
+                    }}
+                  >
+                    Helpful
+                  </button>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      void recordFeature("suggestion_not_helpful");
+                      setMessage("Thanks for your feedback.");
+                    }}
+                  >
+                    Not helpful
+                  </button>
+                </div>
+              )}
             </div>
           )}
           <details>

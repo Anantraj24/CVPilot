@@ -4,6 +4,7 @@ import { FileUp, ShieldCheck } from "lucide-react";
 import { ImportSectionReview } from "../components/ImportSectionReview";
 import type { Resume } from "../../../shared/resume";
 import { importResume } from "../services/importResume";
+import { recordFeature } from "../services/productMetrics";
 import { saveResume, storageError } from "../storage/workspace";
 import { useWorkspace } from "../storage/WorkspaceContext";
 export function ImportPage() {
@@ -51,6 +52,7 @@ export function ImportPage() {
         },
         true,
       );
+      void recordFeature("resume_imported");
       await refresh();
       navigate("/app/resumes/" + id);
     } catch (e) {

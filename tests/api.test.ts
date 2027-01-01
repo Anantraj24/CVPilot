@@ -208,3 +208,49 @@ describe("cloud workspace isolation", () => {
     expect(count?.n).toBe(0);
   });
 });
+
+describe("optional product metrics", () => {
+  it("accepts only fixed event names and never stores submitted content or user IDs", async () => {
+    expect((await request("/metrics", "")).status).toBe(401);
+    expect(
+      (
+        await request("/metrics", "a", "POST", {
+          event: "match_saved",
+          text: "private",
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await request("/metrics", "a", "POST", { event: "arbitrary" })).status,
+    ).toBe(400);
+    expect(
+      (await request("/metrics", "a", "POST", { event: "match_saved" })).status,
+    ).toBe(201);
+    const row = await env.DB.prepare(
+      "SELECT * FROM product_metrics WHERE event = ?",
+    )
+      .bind("match_saved")
+      .first();
+    expect(row).toEqual({
+      day: expect.any(String),
+      event: "match_saved",
+      count: 1,
+    });
+  });
+  it("prunes old aggregates", async () => {
+    const { recordProductEvent, pruneProductMetrics } =
+      await import("../backend/src/services/productMetrics");
+    await recordProductEvent(
+      env,
+      "resume_imported",
+      Date.now() - 40 * 86400000,
+    );
+    await pruneProductMetrics(env);
+    const row = await env.DB.prepare(
+      "SELECT * FROM product_metrics WHERE event = ?",
+    )
+      .bind("resume_imported")
+      .first();
+    expect(row).toBeNull();
+  });
+});

@@ -9,6 +9,7 @@ import {
   type Settings,
 } from "../storage/workspace";
 import { useWorkspace } from "../storage/WorkspaceContext";
+import { clearLocalMetrics, recordFeature } from "../services/productMetrics";
 export function SettingsPage() {
   const { settings, refresh } = useWorkspace();
   const [draft, setDraft] = useState(settings);
@@ -16,6 +17,9 @@ export function SettingsPage() {
   async function save() {
     try {
       await db.settings.put(draft);
+      if (!draft.shareUsageMetrics) clearLocalMetrics();
+      else if (!settings.shareUsageMetrics)
+        void recordFeature("workspace_activated");
       await refresh();
       setMessage("Settings saved.");
     } catch (e) {
@@ -69,6 +73,21 @@ export function SettingsPage() {
             <option value="organize">Organize my library</option>
           </select>
         </label>
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={!!draft.shareUsageMetrics}
+            onChange={(e) =>
+              setDraft({ ...draft, shareUsageMetrics: e.target.checked })
+            }
+          />
+          Share anonymous feature counts when signed in
+        </label>
+        <p>
+          Optional. Only fixed event names are sent and aggregated by day, never
+          resume text, job text or identifiers in the event payload. You can
+          turn this off at any time.
+        </p>
         <label>
           Theme
           <select
@@ -85,6 +104,12 @@ export function SettingsPage() {
         <Link className="secondary" to="/app/cloud">
           Cloud account & sync
         </Link>
+        {import.meta.env.DEV &&
+          ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && (
+            <Link className="text-link" to="/app/dev/diagnostics">
+              Local development diagnostics
+            </Link>
+          )}
         <button className="primary" onClick={() => void save()}>
           Save settings
         </button>
@@ -141,6 +166,7 @@ export function PrivacyPage() {
           await db.settings.put(defaultSettings);
         },
       );
+      clearLocalMetrics();
       await refresh();
       setMessage("Local data cleared.");
     } catch (e) {

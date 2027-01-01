@@ -188,3 +188,23 @@ test("quick actions support keyboard search and navigation", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+test("local diagnostics and opt-in metrics settings", async ({ page }) => {
+  await page.goto("/app/settings");
+  const consent = page.getByRole("checkbox", {
+    name: "Share anonymous feature counts when signed in",
+  });
+  await expect(consent).not.toBeChecked();
+  await consent.check();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Settings saved.")).toBeVisible();
+  await page
+    .getByRole("link", { name: "Local development diagnostics" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Local diagnostics" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Control gallery" }),
+  ).toBeVisible();
+});

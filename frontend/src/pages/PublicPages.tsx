@@ -140,6 +140,7 @@ const content: Record<string, { title: string; paragraphs: string[] }> = {
     paragraphs: [
       "Original PDF and DOCX files are processed in your browser. Local workspace data is stored in IndexedDB on this device.",
       "Cloud synchronization, when configured, requires sign-in and an explicit choice to upload structured data. Original files are never uploaded. Use Data & privacy to export or clear local data.",
+      "Optional feature metrics are off by default. If enabled, fixed event names are counted locally and, when signed in, aggregated by day on the server. Resume and job text are not included. Turn this off in Settings at any time.",
       "Browser storage is not a backup. Clearing site data can remove your workspace.",
     ],
   },

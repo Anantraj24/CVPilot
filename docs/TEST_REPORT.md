@@ -16,3 +16,10 @@ Job revision conflicts, idempotent job creation and account-binding checks are c
 - `pnpm test:e2e`: 13 Chromium tests passed, including keyboard quick actions, guide persistence, linked-job offline retry and accessibility smoke checks.
 - `pnpm test:preview`: 1 production offline-shell test passed.
 - Browser checks used synthetic data and a local Chromium executable. Real Google OAuth, Turnstile, GPU inference, external PDF readers and physical-device testing remain unverified.
+
+## Optional metrics and local diagnostics
+
+- Added isolated D1 migration tests for fixed event validation, authentication, aggregate-only storage and retention pruning.
+- `pnpm quality` passed 25 unit/integration tests and the production build.
+- `pnpm test:e2e` passed 14 Chromium tests; `pnpm test:preview` passed the production offline-shell test.
+- The daily retention cron and migration have not been deployed or verified on a live Cloudflare account.

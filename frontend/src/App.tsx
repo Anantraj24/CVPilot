@@ -1,4 +1,5 @@
 import { FeedbackPage } from "./pages/FeedbackPage";
+import { DevToolsPage } from "./pages/DevToolsPage";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { PublicLayout, LandingPage, InfoPage } from "./pages/PublicPages";
@@ -31,6 +32,9 @@ export default function App() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="cloud" element={<CloudPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
+        {import.meta.env.DEV && (
+          <Route path="dev/diagnostics" element={<DevToolsPage />} />
+        )}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -43,6 +43,7 @@ export type Settings = {
   stage: "student" | "job-seeker" | "professional";
   theme: "light" | "dark" | "system";
   hideGettingStarted?: boolean;
+  shareUsageMetrics?: boolean;
   goal?: "build" | "compare" | "organize";
 };
 class Workspace extends Dexie {

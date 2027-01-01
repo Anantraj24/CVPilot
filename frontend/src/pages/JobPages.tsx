@@ -15,6 +15,7 @@ import {
 import { analyze } from "../../../shared/scoring";
 import { db, storageError } from "../storage/workspace";
 import { saveEditedJob } from "../services/jobSync";
+import { recordFeature } from "../services/productMetrics";
 import { useWorkspace } from "../storage/WorkspaceContext";
 
 export function JobsPage() {
@@ -233,6 +234,7 @@ export function AnalysisPage() {
         result,
         createdAt: Date.now(),
       });
+      void recordFeature("match_saved");
       await refresh();
       setSaved(true);
     } catch (e) {

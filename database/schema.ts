@@ -222,3 +222,13 @@ export const rateLimits = sqliteTable("rate_limits", {
   count: integer("count").notNull(),
   expiresAt: integer("expires_at").notNull(),
 });
+
+export const productMetrics = sqliteTable(
+  "product_metrics",
+  {
+    day: text("day").notNull(),
+    event: text("event").notNull(),
+    count: integer("count").notNull().default(0),
+  },
+  (t) => [uniqueIndex("product_metrics_day_event_idx").on(t.day, t.event)],
+);
