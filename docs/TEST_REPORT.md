@@ -38,3 +38,10 @@ Job revision conflicts, idempotent job creation and account-binding checks are c
 - 19 browser tests and 1 production offline-shell test passed.
 - D1 tests verify daily counts do not increase on idempotent retries or conflicts.
 - Initial static graph: 180,550 bytes JavaScript and 4,940 bytes CSS, gzip, in the local build.
+
+## Import review follow-up
+
+- Explicit date ranges and contact links are extracted without inferring missing dates.
+- `pnpm quality`: 32 unit/integration tests and production build passed.
+- `pnpm test:e2e`: 19 passed; `pnpm test:preview`: 1 passed.
+- Complex layout accuracy and external/device checks remain unverified.

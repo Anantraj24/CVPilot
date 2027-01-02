@@ -33,3 +33,20 @@ describe("deterministic import review", () => {
     expect(resumeSchema.safeParse(result).success).toBe(true);
   });
 });
+
+it("extracts explicit date ranges and contact links without treating years as phone numbers", () => {
+  const result = normalizeResume(
+    "Example Candidate\nhttps://github.com/example\nExperience\nDeveloper | Jan 2022 – Present\n- Built APIs\nEducation\nUniversity\n2020 - 2024",
+  );
+  expect(result.basics.links).toEqual(["https://github.com/example"]);
+  expect(result.basics.phone).toBe("");
+  expect(result.experience[0]).toMatchObject({
+    title: "Developer",
+    dates: "Jan 2022 – Present",
+    bullets: ["Built APIs"],
+  });
+  expect(result.education[0]).toMatchObject({
+    title: "University",
+    dates: "2020 - 2024",
+  });
+});

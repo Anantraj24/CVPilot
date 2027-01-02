@@ -24,6 +24,25 @@ const headings: Record<string, SectionName | "summary" | "skills"> = {
   awards: "awards",
   languages: "languages",
 };
+// Keep extracted dates verbatim; do not infer missing months or years.
+const datePart =
+  "(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+)?(?:19|20)\\d{2}";
+const dateRange = new RegExp(
+  "(" + datePart + ")\\s*[-–—]\\s*(" + datePart + "|present|current|now)",
+  "i",
+);
+
+function splitEntryDate(line: string) {
+  const match = dateRange.exec(line);
+  if (!match) return { title: line, dates: "" };
+  const rest = (
+    line.slice(0, match.index) + line.slice(match.index + match[0].length)
+  )
+    .replace(/^[\s|,–—-]+|[\s|,–—-]+$/g, "")
+    .trim();
+  return { title: rest, dates: match[0].slice(0, 100) };
+}
+
 export function normalizeResume(text: string): Resume {
   const resume = emptyResume();
   const lines = text
@@ -33,9 +52,30 @@ export function normalizeResume(text: string): Resume {
   resume.basics.name = lines[0]?.slice(0, 150) ?? "";
   resume.basics.email =
     text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] ?? "";
+  const contactLines = lines.slice(1, 9);
+  const firstHeading = contactLines.findIndex(
+    (line) => !!headings[line.replace(/:$/, "").toLowerCase()],
+  );
+  const contact = contactLines
+    .slice(0, firstHeading < 0 ? contactLines.length : firstHeading)
+    .join(" ");
   resume.basics.phone =
-    text.match(/\+?\d[\d ()-]{8,}\d/)?.[0]?.slice(0, 80) ?? "";
-  resume.skills = findSkills(text).map((s) => s.name);
+    (contact.match(/\+?\d[\d ()-]{8,}\d/g) ?? [])
+      .find((value) => {
+        const digits = value.replace(/\D/g, "").length;
+        return digits >= 10 && digits <= 15;
+      })
+      ?.slice(0, 80) ?? "";
+  resume.basics.links = [
+    ...new Set(
+      (contact.match(/https?:\/\/[^\s<>]+/gi) ?? []).map((url) =>
+        url.replace(/[.,;)]+$/, "").slice(0, 300),
+      ),
+    ),
+  ].slice(0, 8);
+  resume.skills = findSkills(text)
+    .map((s) => s.name)
+    .slice(0, 300);
   let section: SectionName | "summary" | "skills" | undefined;
   for (const line of lines.slice(1)) {
     const heading = headings[line.replace(/:$/, "").toLowerCase()];
@@ -54,15 +94,22 @@ export function normalizeResume(text: string): Resume {
       sectionNames.includes(section)
     ) {
       const items = resume[section];
-      if (/^[-•*]/.test(line) && items.length)
-        items[items.length - 1].bullets.push(
-          line.replace(/^[-•*]\s*/, "").slice(0, 2000),
-        );
-      else {
+      if (/^[-•*]/.test(line) && items.length) {
+        const bullets = items[items.length - 1].bullets;
+        if (bullets.length < 30)
+          bullets.push(line.replace(/^[-•*]\s*/, "").slice(0, 2000));
+      } else {
+        const { title, dates } = splitEntryDate(line);
+        if (!title && dates && items.length && !items[items.length - 1].dates) {
+          items[items.length - 1].dates = dates;
+          continue;
+        }
+        if (items.length >= 100) continue;
         const item = newItem(items.length);
-        item.title = line.slice(0, 200);
+        item.title = title.slice(0, 200);
+        item.dates = dates;
         item.source = line.slice(0, 4000);
-        item.confidence = 0.6;
+        item.confidence = dates ? 0.7 : 0.6;
         items.push(item);
       }
     }

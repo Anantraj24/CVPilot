@@ -184,6 +184,24 @@ export function ImportPage() {
               }
             />
           </label>
+          <label>
+            Contact links (one per line)
+            <textarea
+              value={resume.basics.links.join("\n")}
+              onChange={(e) =>
+                setResume({
+                  ...resume,
+                  basics: {
+                    ...resume.basics,
+                    links: e.target.value
+                      .split("\n")
+                      .slice(0, 8)
+                      .map((link) => link.slice(0, 300)),
+                  },
+                })
+              }
+            />
+          </label>
           <ImportSectionReview resume={resume} onChange={setResume} />
           <details>
             <summary>Compare extracted source text</summary>

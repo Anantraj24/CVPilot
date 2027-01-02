@@ -17,6 +17,8 @@
 - Exercise cloud conflict and offline retry flows with real signed-in sessions across browsers.
 - Verify PDF output in external readers and perform manual keyboard, screen-reader and mobile Safari review.
 - Complete performance measurements on representative devices and audit Cloudflare free-tier quotas.
-- Linked job edits and optionally enabled future reviews are queued for the active account. Review uploads require matching source content and revision checks. Real multi-device provider verification remains open. Richer parsing-review controls and the full UI component gallery remain incomplete.
+- Linked job edits and optionally enabled future reviews are queued for the active account. Review uploads require matching source content and revision checks. Real multi-device provider verification remains open.
+- The development control gallery, direct PDF export, route splitting and build budgets are implemented. Import review supports moving entries and now extracts explicit date ranges and contact links. Complex multi-column extraction still requires human review.
+- Remaining engineering acceptance work includes broader real-world parser fixtures and independent security review. Manual/provider gates above are not completed by a green CI run.
 
 Do not infer release readiness from local test coverage alone.

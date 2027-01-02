@@ -63,6 +63,17 @@ export function ImportSectionReview({
               return (
                 <fieldset className="item-editor form-stack" key={item.id}>
                   <legend>Entry {index + 1}</legend>
+                  {item.source && (
+                    <details>
+                      <summary>Review source and confidence</summary>
+                      <p>
+                        Estimated confidence:{" "}
+                        {Math.round((item.confidence ?? 0) * 100)}%. Check
+                        against the original.
+                      </p>
+                      <p className="source-text">{item.source}</p>
+                    </details>
+                  )}
                   <label>
                     Title
                     <input

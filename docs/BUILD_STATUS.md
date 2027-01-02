@@ -12,7 +12,7 @@ The master prompt is the acceptance source. Status describes implementation evid
 | 05 Guest storage  | Tested          | IndexedDB and production offline shell; quota recovery still needs device testing                                                                                      |
 | 06 Shell          | Partial         | Responsive navigation, settings and dismissible local getting-started guide                                                                                            |
 | 07 Import         | Tested          | Synthetic digital PDF and DOCX browser tests; OCR intentionally excluded                                                                                               |
-| 08 Review         | Partial         | Extracted fields and source review with entry editing and section movement; parser quality still needs broader fixtures                                                |
+| 08 Review         | Partial         | Extracted fields and source review with entry editing and section movement; explicit dates and links supported; complex layouts need broader fixtures                  |
 | 09 Jobs           | Tested          | Local capture, review, editing and duplicate detection                                                                                                                 |
 | 10 Skills         | Tested          | Versioned dictionary, aliases and matching                                                                                                                             |
 | 11 Scoring        | Tested          | Deterministic weighting and career stages; focused branch coverage gate                                                                                                |
