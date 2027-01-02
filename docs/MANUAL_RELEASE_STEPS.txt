@@ -1,0 +1,104 @@
+CVPilot - Owner manual release checklist
+========================================
+Source is prepared for deployment, not deployed. Do not put real secrets,
+personal resumes, tokens or production data in Git, chat, screenshots or logs.
+Use a separate staging environment first. No paid plan or automatic deployment
+is required by this project. Check current Cloudflare and Google quotas before
+creating resources. Stop if a paid upgrade is requested.
+
+1. Local verification
+---------------------
+Install Node.js 24, pnpm 11.25.0 and Poppler (pdfinfo and pdftotext on PATH).
+From the repository root:
+  pnpm install --frozen-lockfile
+  pnpm quality
+  pnpm exec playwright install --with-deps chromium
+  pnpm test:e2e
+  pnpm test:preview
+  pnpm dev
+Open http://localhost:5173. Guest import, editing, analysis and export should
+work without an account. Local D1 migration: pnpm db:migrate:local.
+On macOS/Windows install Poppler using your platform's package manager; the
+Playwright --with-deps option is intended for Linux.
+
+2. Prepare a staging Cloudflare environment (owner action)
+-----------------------------------------------------------
+Log in to the intended Cloudflare account:
+  pnpm exec wrangler login
+Review backend/wrangler.jsonc and docs/DEPLOYMENT.md. Create a separate D1
+staging database only if you approve the resource and its cost:
+  pnpm exec wrangler d1 create cvpilot-preview
+Replace the preview database_id and APP_ORIGIN in backend/wrangler.jsonc
+with the returned ID and the exact HTTPS staging origin. Do not use production
+data for testing. Review SQL in database/migrations before applying it:
+  pnpm exec wrangler d1 migrations apply cvpilot-preview --remote --env preview --config backend/wrangler.jsonc
+This is a remote write. Only run it after approving the target and migration.
+After reviewing and approving the staging target, build and deploy only that
+environment (the production deploy script does not deploy preview):
+  CLOUDFLARE_ENV=preview pnpm build
+  pnpm exec wrangler deploy --config dist/client/cvpilot/wrangler.json
+Inspect the generated configuration and target before deploying. On Windows
+PowerShell set $env:CLOUDFLARE_ENV="preview" before the build and clear it
+afterward. Verify the configured hostname before signing in. Keep production and staging bindings separate.
+
+3. Google OAuth (owner action)
+------------------------------
+In Google Cloud Console configure the OAuth consent screen and a Web
+application OAuth client. Add the exact staging origin and redirect URI:
+  <STAGING_ORIGIN>/api/auth/callback/google
+For production, repeat with the exact production origin and callback.
+Configure test users while the consent screen is in testing mode. Set secrets
+in the matching Worker environment, entering values at the interactive prompt:
+  pnpm exec wrangler secret put BETTER_AUTH_SECRET --env preview --config backend/wrangler.jsonc
+  pnpm exec wrangler secret put GOOGLE_CLIENT_ID --env preview --config backend/wrangler.jsonc
+  pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --env preview --config backend/wrangler.jsonc
+Use a cryptographically random Better Auth secret of at least 32 characters.
+For local testing only, copy backend/.dev.vars.example to backend/.dev.vars
+and replace placeholders locally. Never commit that file. Use the local origin
+and callback when configuring a local OAuth client.
+
+4. Turnstile and rate limiting (owner action)
+--------------------------------------------
+Create a Turnstile widget for the intended hostname. Set
+PUBLIC_TURNSTILE_SITE_KEY in that environment's vars in backend/wrangler.jsonc.
+Set TURNSTILE_SECRET_KEY and a separate random RATE_LIMIT_SECRET (at least
+32 characters) using interactive Wrangler secret put, as in step 3. Keep
+secret keys out of the public vars. The feedback widget uses action "feedback";
+the server checks the action and hostname against APP_ORIGIN.
+
+5. Staging acceptance checks (manual)
+------------------------------------
+Use synthetic resumes and two separate test accounts/browser profiles.
+- Sign in with Google; verify logout, expired-session handling and account
+  isolation. Import guest data only after reviewing the consent screen.
+- Edit offline, reconnect, test duplicate retries and conflicting edits on a
+  second browser. Resolve conflicts explicitly; do not silently overwrite.
+- Verify export, account deletion and session revocation using test accounts.
+- Submit public feedback, including an expired challenge and retry. Check the
+  scheduled retention job and Cloudflare D1/Worker usage and quota dashboards.
+- On a WebGPU shader-f16 device, consent to the model download, cancel it,
+  reload, run a rewrite, review before applying and clear the model cache.
+  Test unsupported devices and the non-AI fallback. Model downloads use public
+  hosts and require substantial storage and GPU memory.
+- Check PDF/DOCX in external readers, keyboard-only navigation, screen reader,
+  mobile Safari, Android Chrome and desktop. Check small and large layouts,
+  reduced motion, contrast, offline recovery and representative performance.
+- Obtain an independent security review. Check CSP, secrets, owner isolation,
+  deletion and rate limits. Review quota and incident runbooks.
+
+6. Production release (separate approval)
+------------------------------------------
+Do not deploy or migrate production until you approve the target, cost limits
+and backup/rollback plan. Create a separate production D1 database, review
+migrations, back up any existing data, and set the production database ID,
+HTTPS APP_ORIGIN and public site key in backend/wrangler.jsonc. Set the five
+secrets from steps 3-4 in the production environment using --env production.
+Never copy secrets into the repository. Review docs/DEPLOYMENT.md and
+docs/DATA_DELETION_RUNBOOK.md. After explicit approval and staging success,
+apply the reviewed production migration to the correct D1 database, then run:
+  CVPILOT_DEPLOY_APPROVED=yes pnpm run deploy
+The script checks for placeholder origin/database values and builds before
+deploying. Verify the actual URL, health, security headers, login and the
+acceptance checks above. Record evidence in docs/FINAL_AUDIT.md. Roll back code
+with a reviewed revert or previous Worker version; database restoration is a
+separate operation. Do not mark untested checks as passed.

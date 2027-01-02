@@ -33,6 +33,7 @@ export async function supportsLocalAi() {
   }
 }
 export class LocalAi implements ResumeAiProvider {
+  private generation = 0;
   private worker: Worker | null = null;
   private engine: Awaited<
     ReturnType<(typeof import("@mlc-ai/web-llm"))["CreateWebWorkerMLCEngine"]>
@@ -41,22 +42,34 @@ export class LocalAi implements ResumeAiProvider {
     return supportsLocalAi();
   }
   async initialize(onProgress: (value: number) => void) {
+    const generation = ++this.generation;
+    const assertCurrent = () => {
+      if (generation !== this.generation)
+        throw new DOMException("Model loading cancelled.", "AbortError");
+    };
     if (!(await this.isSupported()))
       throw new Error(
         "This device does not support the required WebGPU features.",
       );
+    assertCurrent();
     const { CreateWebWorkerMLCEngine } = await import("@mlc-ai/web-llm");
-    this.worker = new Worker(new URL("./localAiWorker.ts", import.meta.url), {
+    assertCurrent();
+    const worker = new Worker(new URL("./localAiWorker.ts", import.meta.url), {
       type: "module",
     });
+    this.worker = worker;
     try {
-      this.engine = await CreateWebWorkerMLCEngine(this.worker, modelId, {
-        initProgressCallback: (r) => onProgress(r.progress),
+      const engine = await CreateWebWorkerMLCEngine(worker, modelId, {
+        initProgressCallback: (r) => {
+          if (generation === this.generation) onProgress(r.progress);
+        },
         logLevel: "ERROR",
       });
+      assertCurrent();
+      this.engine = engine;
     } catch (e) {
-      this.worker.terminate();
-      this.worker = null;
+      worker.terminate();
+      if (this.worker === worker) this.worker = null;
       throw e;
     }
   }
@@ -115,6 +128,7 @@ export class LocalAi implements ResumeAiProvider {
     return this.propose(input);
   }
   async dispose() {
+    this.generation++;
     this.worker?.terminate();
     this.worker = null;
     this.engine = null;

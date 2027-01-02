@@ -73,6 +73,7 @@ export function CopilotPanel({
     setMessage("");
     try {
       const { LocalAi } = await import("../services/localAi");
+      if (generation.current !== token) return;
       const engine = new LocalAi();
       ai.current = engine;
       await engine.initialize((p) => {
@@ -304,6 +305,7 @@ export function CopilotPanel({
                 )}
                 <button
                   className="secondary"
+                  disabled={loaded || progress !== undefined}
                   onClick={() =>
                     void import("../services/localAi")
                       .then((m) => m.clearModelCache())

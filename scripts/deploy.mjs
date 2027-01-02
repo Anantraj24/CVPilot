@@ -1,23 +1,18 @@
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-const config = JSON.parse(
+import {
+  parseReleaseConfig,
+  validateProductionConfig,
+} from "./release-config.mjs";
+const config = parseReleaseConfig(
   readFileSync(new URL("../backend/wrangler.jsonc", import.meta.url), "utf8"),
 );
-const production = config.env?.production;
-const origin = production?.vars?.APP_ORIGIN || "";
-const databaseId = production?.d1_databases?.[0]?.database_id || "";
-if (
-  process.env.CVPILOT_DEPLOY_APPROVED !== "yes" ||
-  !origin.startsWith("https://") ||
-  origin.includes(".invalid") ||
-  !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    databaseId,
-  ) ||
-  databaseId === "00000000-0000-0000-0000-000000000000"
-) {
+const errors = validateProductionConfig(config);
+if (process.env.CVPILOT_DEPLOY_APPROVED !== "yes" || errors.length) {
   console.error(
-    "Deployment blocked. Configure the production origin and D1 ID, then explicitly set CVPILOT_DEPLOY_APPROVED=yes after owner approval.",
+    "Deployment blocked. Explicit owner approval and valid production configuration are required.",
   );
+  for (const error of errors) console.error(error);
   process.exit(1);
 }
 const executable = process.platform === "win32" ? "pnpm.cmd" : "pnpm";

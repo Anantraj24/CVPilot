@@ -17,12 +17,13 @@ self.onmessage = async (
         await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")
       ).default;
       pdf.GlobalWorkerOptions.workerSrc = workerUrl;
-      const document = await pdf.getDocument({
+      const loadingTask = pdf.getDocument({
         data: bytes,
         useSystemFonts: true,
-      }).promise;
+      });
+      const document = await loadingTask.promise;
       if (document.numPages > maxPdfPages) {
-        await document.destroy();
+        await loadingTask.destroy();
         self.postMessage({ error: "Choose a PDF with at most 50 pages." });
         return;
       }
@@ -39,7 +40,7 @@ self.onmessage = async (
         );
         characters += pages[pages.length - 1].length;
         if (characters > maxExtractedCharacters) {
-          await document.destroy();
+          await loadingTask.destroy();
           self.postMessage({
             error: "This document contains too much text to import.",
           });
@@ -50,7 +51,7 @@ self.onmessage = async (
         });
       }
       text = pages.join("\n");
-      await document.destroy();
+      await loadingTask.destroy();
     }
     self.postMessage({ text });
   } catch {

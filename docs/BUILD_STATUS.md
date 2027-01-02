@@ -19,7 +19,7 @@ The master prompt is the acceptance source. Status describes implementation evid
 | 12 Analysis       | Tested          | Evidence breakdown, saved reviews and mobile layout                                                                                                                             |
 | 13 Editor         | Tested          | Structured editing, reordering, undo/redo and snapshots                                                                                                                         |
 | 14 Export         | Partial         | DOCX, direct A4 PDF and browser print; external reader and pagination review remain                                                                                             |
-| 15 Local AI       | Unverified      | Consent-gated WebLLM worker; supported GPU download and inference untested                                                                                                      |
+| 15 Local AI       | Unverified      | Consent-gated WebLLM worker; cancellation lifecycle tested with mocks, real GPU inference untested                                                                              |
 | 16 Copilot        | Partial         | Guarded proposals and manual acceptance; real model behavior unverified                                                                                                         |
 | 17 D1             | Tested          | Disposable D1 migrations and ownership integration tests                                                                                                                        |
 | 18 Authentication | Unverified      | Better Auth Google configuration; real OAuth needs owner credentials                                                                                                            |
@@ -33,7 +33,7 @@ The master prompt is the acceptance source. Status describes implementation evid
 | 26 Performance    | Partial         | Route splitting, lazy exports/AI, build-time gzip budgets and offline precache; device performance unverified                                                                   |
 | 27 Tests          | Tested, partial | Unit, D1, browser and production offline tests; live provider tests remain                                                                                                      |
 | 28 Documentation  | Tested          | Setup, API, privacy, operations and deployment runbooks                                                                                                                         |
-| 29 Deployment     | Prepared        | Guarded Wrangler script and environment templates; no remote deployment                                                                                                         |
+| 29 Deployment     | Prepared        | Validated production configuration guard and owner checklist; no remote deployment                                                                                              |
 | 30 Release audit  | Blocked         | See FINAL_AUDIT.md for remaining release gates                                                                                                                                  |
 
 See TEST_REPORT.md and KNOWN_LIMITATIONS.md. No production deployment, remote migration or cloud resource creation has been performed.

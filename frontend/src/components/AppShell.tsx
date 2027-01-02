@@ -134,7 +134,7 @@ export function AppShell() {
             </Link>
           </div>
         </header>
-        <main id="main" className="workspace-content">
+        <main id="main" tabIndex={-1} className="workspace-content">
           {!ready && <p role="status">Opening your workspace…</p>}
           {error && (
             <div role="alert" className="error-box">

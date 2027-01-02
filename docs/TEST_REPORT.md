@@ -87,3 +87,23 @@ claims. Real provider verification still requires configured staging credentials
 Public feedback now resets the single-use Turnstile widget after each submission
 attempt. A browser test with an isolated widget stub verifies a failed request
 can be retried with a fresh token. Live provider verification remains pending.
+
+## Release hardening
+
+- Updated PDF.js and Drizzle to patched releases, and refreshed the test
+  toolchain. Dependency overrides address advisories in transitive tooling.
+  `pnpm audit --audit-level high` reported no known vulnerabilities at review.
+- Added cancellation tests for local AI initialization and tests for the
+  production deployment configuration guard. No GPU inference or cloud
+  deployment was performed.
+- The production deploy guard requires an exact HTTPS origin, a real D1
+  binding, the production environment and a non-placeholder Turnstile site key.
+
+- Local verification after dependency hardening: 42 unit/integration tests,
+  26 browser tests, one production offline test and three release-config tests
+  passed. Browser checks include 320–1920px shell layouts and skip-link focus.
+- The deployment command was also checked with placeholder configuration: it
+  refused to deploy. No remote resources or secrets were created.
+- A local production-environment build emitted the production Worker
+  configuration and DB binding; its placeholder origin remains intentionally
+  blocked. No deployment was attempted.
