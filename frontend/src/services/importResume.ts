@@ -1,3 +1,4 @@
+import { validateDocxArchive } from "./documentLimits";
 import { normalizeResume } from "./normalizeResume";
 import type { Resume } from "../../../shared/resume";
 
@@ -20,6 +21,7 @@ export async function importResume(
       ? String.fromCharCode(...header.slice(0, 4)) === "%PDF"
       : header[0] === 0x50 && header[1] === 0x4b;
   if (!valid) throw new Error("The file contents do not match its extension.");
+  if (extension === "docx") validateDocxArchive(bytes);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const checksum = Array.from(new Uint8Array(digest), (b) =>
     b.toString(16).padStart(2, "0"),
@@ -30,14 +32,23 @@ export async function importResume(
   });
   const text = await new Promise<string>((resolve, reject) => {
     const cancel = () => {
-      worker.terminate();
+      cleanup();
       reject(new DOMException("Cancelled", "AbortError"));
     };
-    signal.addEventListener("abort", cancel, { once: true });
+    const timer = window.setTimeout(() => {
+      cleanup();
+      reject(new Error("Document import took too long. Try a smaller file."));
+    }, 30000);
     const cleanup = () => {
+      window.clearTimeout(timer);
       signal.removeEventListener("abort", cancel);
       worker.terminate();
     };
+    signal.addEventListener("abort", cancel, { once: true });
+    if (signal.aborted) {
+      cancel();
+      return;
+    }
     worker.onmessage = (
       event: MessageEvent<{ text?: string; error?: string; progress?: number }>,
     ) => {

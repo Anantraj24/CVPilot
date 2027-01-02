@@ -1,3 +1,5 @@
 # Known limitations
 
 PDF import supports selectable text, not OCR. Extraction and section detection require user review. Direct PDF export uses built-in Latin fonts. For unsupported scripts, use browser Print / PDF; print pagination varies by browser. Local AI requires compatible GPU hardware and a substantial opt-in download. Resume sync is opt-in with an offline queue. Linked job edits are queued for the active account; after a fresh offline browser start, sign in online before editing to enable queueing. Optional cloud review sync queues newly saved reviews only when both sources are already linked. It waits for matching source versions; changed or unlinked sources are blocked. Existing reviews can still be saved manually. OAuth and real Turnstile delivery require owner-configured credentials. No production deployment has been performed.
+
+Document import is limited to 10 MB input, 50 PDF pages and 500,000 extracted characters. DOCX ZIP metadata is checked against entry and expanded-size limits; malformed or unusually large documents may be rejected. A 30-second parsing timeout may require retrying with a smaller document.

@@ -53,3 +53,12 @@ Job revision conflicts, idempotent job creation and account-binding checks are c
 - Synthetic geometry tests and a real generated two-column PDF browser test passed.
 - `pnpm quality`: 35 unit/integration tests and build budget passed.
 - `pnpm test:e2e`: 20 passed. `pnpm test:preview`: 1 passed.
+
+## Document import resource limits
+
+- DOCX ZIP directory metadata is checked for encryption, missing document XML,
+  entry count and expanded-size limits before parsing. This does not prove the
+  archive contents are safe; parsing remains in a terminable worker.
+- PDF imports are limited to 50 pages and extracted text to 500,000 characters.
+  A 30-second worker timeout and cancellation prevent indefinite UI waits.
+- Synthetic archive-boundary tests and the full quality command passed.
