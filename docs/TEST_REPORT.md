@@ -68,3 +68,16 @@ Job revision conflicts, idempotent job creation and account-binding checks are c
 Public feedback now checks the verified token's hostname against APP_ORIGIN and
 its action against the feedback widget action. Tests reject missing and mismatched
 claims. Real provider verification still requires configured staging credentials.
+
+## PDF content and pagination verification
+
+- Added browser exports checked independently with Poppler's `pdfinfo` and
+  `pdftotext`: a classic synthetic A4 résumé must contain selectable text in
+  reading order, and a longer résumé must retain its first and last markers
+  across multiple pages.
+- Added a sparse student import fixture to verify missing sections remain empty.
+- Browser test environments require `poppler-utils` (CI installs it).
+- These synthetic checks do not replace visual checks in external PDF readers.
+- Local verification: 40 unit/integration tests, 23 browser tests and one
+  production offline test passed. The two new PDF content tests passed using
+  Poppler; no external reader or live provider was tested.

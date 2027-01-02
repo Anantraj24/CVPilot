@@ -50,3 +50,21 @@ it("extracts explicit date ranges and contact links without treating years as ph
     dates: "2020 - 2024",
   });
 });
+
+it("keeps omitted sections empty in a sparse student resume fixture", () => {
+  const result = normalizeResume(
+    "Example Student\nstudent@example.test\nEducation\nExample University | 2024 - 2028\nProjects\nCourse Scheduler\n- Built a React timetable\nSkills\nReact, SQL",
+  );
+  expect(result.education[0]).toMatchObject({
+    title: "Example University",
+    dates: "2024 - 2028",
+  });
+  expect(result.projects[0]).toMatchObject({
+    title: "Course Scheduler",
+    bullets: ["Built a React timetable"],
+  });
+  expect(result.experience).toEqual([]);
+  expect(result.certifications).toEqual([]);
+  expect(result.awards).toEqual([]);
+  expect(result.summary).toBe("");
+});
