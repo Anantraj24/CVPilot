@@ -110,6 +110,19 @@ test("rejects a mismatched file signature", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("contents do not match");
 });
 
+test("rejects a malformed DOCX archive before parsing", async ({ page }) => {
+  await page.goto("/app/import");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "invalid.docx",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: Buffer.from("PK invalid archive"),
+  });
+  await expect(page.getByRole("alert")).toContainText(
+    "DOCX archive is invalid",
+  );
+});
+
 test("extracts text from a synthetic digital PDF without uploading it", async ({
   page,
 }) => {
