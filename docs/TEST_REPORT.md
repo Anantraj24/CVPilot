@@ -45,3 +45,11 @@ Job revision conflicts, idempotent job creation and account-binding checks are c
 - `pnpm quality`: 32 unit/integration tests and production build passed.
 - `pnpm test:e2e`: 19 passed; `pnpm test:preview`: 1 passed.
 - Complex layout accuracy and external/device checks remain unverified.
+
+## PDF layout follow-up
+
+- Added conservative horizontal text ordering for clear two-column PDFs.
+  Ambiguous, rotated and right-to-left layouts retain the PDF's original order.
+- Synthetic geometry tests and a real generated two-column PDF browser test passed.
+- `pnpm quality`: 35 unit/integration tests and build budget passed.
+- `pnpm test:e2e`: 20 passed. `pnpm test:preview`: 1 passed.

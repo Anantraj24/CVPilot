@@ -1,3 +1,4 @@
+import { pdfPageText } from "./pdfTextLayout";
 self.onmessage = async (
   event: MessageEvent<{ extension: "pdf" | "docx"; bytes: ArrayBuffer }>,
 ) => {
@@ -20,13 +21,13 @@ self.onmessage = async (
       }).promise;
       const pages: string[] = [];
       for (let n = 1; n <= document.numPages; n++) {
-        const content = await (await document.getPage(n)).getTextContent();
+        const page = await document.getPage(n);
+        const content = await page.getTextContent();
         pages.push(
-          content.items
-            .map((item) =>
-              "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
-            )
-            .join(""),
+          pdfPageText(
+            content.items.filter((item) => "str" in item),
+            page.getViewport({ scale: 1 }).width,
+          ),
         );
         self.postMessage({
           progress: Math.round((n / document.numPages) * 85) + 10,

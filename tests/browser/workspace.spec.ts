@@ -227,3 +227,50 @@ test("downloads a text PDF from the resume editor", async ({
   expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
   expect(bytes.length).toBeGreaterThan(1000);
 });
+
+test("reviews a two-column synthetic PDF in reading order", async ({
+  page,
+}) => {
+  const stream = [
+    ["Example Candidate", 40, 780],
+    ["Skills", 40, 740],
+    ["Projects", 330, 740],
+    ["React", 40, 720],
+    ["Demo", 330, 720],
+    ["Python", 40, 700],
+    ["Built APIs", 330, 700],
+  ]
+    .map(([text, x, y]) => `BT /F1 12 Tf 1 0 0 1 ${x} ${y} Tm (${text}) Tj ET`)
+    .join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  objects.forEach((object, i) => {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += `${i + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(pdf);
+  pdf += "xref\n0 6\n0000000000 65535 f \n";
+  offsets.slice(1).forEach((offset) => {
+    pdf += String(offset).padStart(10, "0") + " 00000 n \n";
+  });
+  pdf += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  await page.goto("/app/import");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "columns.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(pdf),
+  });
+  await expect(
+    page.getByRole("heading", { name: "Review extracted details" }),
+  ).toBeVisible({ timeout: 30000 });
+  const source = page.locator("pre.source-text");
+  const text = await source.textContent();
+  expect(text!.indexOf("Python")).toBeLessThan(text!.indexOf("Projects"));
+});
