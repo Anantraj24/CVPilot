@@ -81,3 +81,9 @@ claims. Real provider verification still requires configured staging credentials
 - Local verification: 40 unit/integration tests, 23 browser tests and one
   production offline test passed. The two new PDF content tests passed using
   Poppler; no external reader or live provider was tested.
+
+## Feedback retry
+
+Public feedback now resets the single-use Turnstile widget after each submission
+attempt. A browser test with an isolated widget stub verifies a failed request
+can be retried with a fresh token. Live provider verification remains pending.

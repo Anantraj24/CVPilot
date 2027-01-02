@@ -20,6 +20,7 @@ type Turnstile = {
     },
   ) => string;
   remove: (id: string) => void;
+  reset: (id: string) => void;
 };
 declare global {
   interface Window {
@@ -42,6 +43,7 @@ export function FeedbackPage() {
     [message, setMessage] = useState(""),
     [ready, setReady] = useState(false);
   const mount = useRef<HTMLDivElement>(null);
+  const widgetRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     let active = true;
     void Promise.all([api("/config/public"), currentUser()])
@@ -70,7 +72,7 @@ export function FeedbackPage() {
       active = true;
     const render = () => {
       if (active && mount.current && window.turnstile && !widget)
-        widget = window.turnstile.render(mount.current, {
+        widget = widgetRef.current = window.turnstile.render(mount.current, {
           sitekey: siteKey,
           action: "feedback",
           callback: setToken,
@@ -95,6 +97,7 @@ export function FeedbackPage() {
       active = false;
       script?.removeEventListener("load", render);
       if (widget) window.turnstile?.remove(widget);
+      widgetRef.current = undefined;
     };
   }, [siteKey, signedIn]);
   async function submit(data: Form) {
@@ -106,10 +109,14 @@ export function FeedbackPage() {
         signedIn ? data : { ...data, token },
       );
       reset();
-      setToken("");
       setMessage("Feedback received. Thank you.");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not send feedback.");
+    } finally {
+      if (!signedIn) {
+        setToken("");
+        if (widgetRef.current) window.turnstile?.reset(widgetRef.current);
+      }
     }
   }
   return (
