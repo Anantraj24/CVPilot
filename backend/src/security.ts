@@ -49,7 +49,7 @@ export async function verifyTurnstile(
   token: string,
   fetcher: typeof fetch = fetch,
 ) {
-  if (!env.TURNSTILE_SECRET_KEY)
+  if (!env.TURNSTILE_SECRET_KEY || !env.APP_ORIGIN)
     throw new ApiError(
       503,
       "NOT_CONFIGURED",
@@ -66,9 +66,26 @@ export async function verifyTurnstile(
       signal: AbortSignal.timeout(10000),
     },
   );
+  let hostname: string;
+  try {
+    hostname = new URL(env.APP_ORIGIN).hostname;
+  } catch {
+    throw new ApiError(
+      503,
+      "NOT_CONFIGURED",
+      "Public feedback is not configured.",
+    );
+  }
+  const result: unknown = response.ok ? await response.json() : null;
   if (
-    !response.ok ||
-    !((await response.json()) as { success?: boolean }).success
+    !result ||
+    typeof result !== "object" ||
+    !("success" in result) ||
+    result.success !== true ||
+    !("hostname" in result) ||
+    result.hostname !== hostname ||
+    !("action" in result) ||
+    result.action !== "feedback"
   )
     throw new ApiError(
       400,

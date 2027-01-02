@@ -62,3 +62,9 @@ Job revision conflicts, idempotent job creation and account-binding checks are c
 - PDF imports are limited to 50 pages and extracted text to 500,000 characters.
   A 30-second worker timeout and cancellation prevent indefinite UI waits.
 - Synthetic archive-boundary tests and the full quality command passed.
+
+## Turnstile feedback boundary
+
+Public feedback now checks the verified token's hostname against APP_ORIGIN and
+its action against the feedback widget action. Tests reject missing and mismatched
+claims. Real provider verification still requires configured staging credentials.

@@ -13,6 +13,7 @@ type Turnstile = {
     element: HTMLElement,
     options: {
       sitekey: string;
+      action: string;
       callback: (token: string) => void;
       "expired-callback": () => void;
       "error-callback": () => void;
@@ -71,6 +72,7 @@ export function FeedbackPage() {
       if (active && mount.current && window.turnstile && !widget)
         widget = window.turnstile.render(mount.current, {
           sitekey: siteKey,
+          action: "feedback",
           callback: setToken,
           "expired-callback": () => setToken(""),
           "error-callback": () => setMessage("Verification could not load."),
